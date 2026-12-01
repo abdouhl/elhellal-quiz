@@ -6,3 +6,7 @@
 /.well-known/web-app-origin-association
   Content-Type: application/json
   Access-Control-Allow-Origin: *
+# Universal links: which paths open the Hellal Quiz iOS app (com.elhellal.quiz) when it is installed.
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600

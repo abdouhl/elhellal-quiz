@@ -23,7 +23,15 @@ const s = t(lang);
 const others = LANGS.filter((l) => l !== lang);
 /** The native app on the App Store (../elhellal-quiz-ios). */
 const IOS_APP_ID = "6835125340";
-const IOS_APP_URL = `https://apps.apple.com/app/id${IOS_APP_ID}`;
+/**
+ * App Store Connect campaign links: downloads show under App Analytics → Sources → Campaigns, per `ct`.
+ * `pt` is the provider token (App Store Connect → App Analytics → Campaign Generator); without it Apple ignores `ct`.
+ */
+const IOS_PROVIDER_TOKEN = "129806865";
+const appStoreUrl = (campaign: string) =>
+    `https://apps.apple.com/app/id${IOS_APP_ID}` + (IOS_PROVIDER_TOKEN ? `?pt=${IOS_PROVIDER_TOKEN}&ct=${campaign}&mt=8` : "");
+/** Safari's banner hands this URL to the app ("Open") so it lands on the same screen (universal-link paths). */
+const appArgument = `${SITE}${Astro.url.pathname}`;
 /** iOS launch screens (built by scripts/build-splash.ts): portrait width × height in pixels, and pixel ratio. */
 const SPLASH: [number, number, number][] = [
     [1320, 2868, 3], [1206, 2622, 3], [1290, 2796, 3], [1179, 2556, 3], [1284, 2778, 3], [1170, 2532, 3],
@@ -59,7 +67,7 @@ const SPLASH: [number, number, number][] = [
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content={s.siteName} />
     <!-- Safari's Smart App Banner: offers the native iOS app (or "Open" when it is installed). -->
-    <meta name="apple-itunes-app" content={`app-id=${IOS_APP_ID}`} />
+    <meta name="apple-itunes-app" content={`app-id=${IOS_APP_ID}, app-argument=${appArgument}`} />
     <link rel="preload" href="/woffs/ROM-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/woffs/ROM-Bold.woff2" as="font" type="font/woff2" crossorigin />
     <title>{pageTitle}</title>
@@ -107,7 +115,7 @@ const SPLASH: [number, number, number][] = [
         ))}
         <a href="https://elhellal.com">{s.footerHome}</a>
         {lang === "ar" && <a href="https://elhellal.com/app/?source=quiz">تطبيق الهلال</a>}
-        <a href={IOS_APP_URL} rel="noopener">{s.appStoreLink}</a>
+        <a href={appStoreUrl(`web-footer-${lang}`)} rel="noopener" data-app-store-link="footer">{s.appStoreLink}</a>
     </footer>
 
     <!-- Offered once to visitors whose location or browser suggests the other language (see the script below). -->
@@ -127,7 +135,7 @@ const SPLASH: [number, number, number][] = [
 
     <!-- Arabic pages offer the elhellal.com app instead of this site's own: it has
          the question of the day (Explore tab) with the articles, quotes and books. -->
-    <div class="install-cta" id="install-cta" role="dialog" aria-labelledby="install-cta-title" data-hellal={lang === "ar" ? "" : undefined} data-app-store={IOS_APP_URL} hidden>
+    <div class="install-cta" id="install-cta" role="dialog" aria-labelledby="install-cta-title" data-hellal={lang === "ar" ? "" : undefined} data-app-store={appStoreUrl(`web-popup-${lang}`)} hidden>
         <img src={lang === "ar" ? "https://elhellal.com/icon-192.png" : "/icon-192.png"} alt="" width="40" height="40" />
         <div class="install-cta-text">
             <strong id="install-cta-title" data-ios={s.appStoreTitle}>{lang === "ar" ? "ثبّت تطبيق الهلال" : s.installTitle}</strong>
@@ -162,6 +170,13 @@ const SPLASH: [number, number, number][] = [
                 });
             });
         }
+
+        // App Store clicks, in GA4 next to App Store Connect's campaign downloads.
+        document.querySelectorAll("[data-app-store-link]").forEach((a) =>
+            a.addEventListener("click", () => {
+                try { gtag("event", "app_store_click", { source: a.dataset.appStoreLink }); } catch {}
+            }),
+        );
 
         // Offline: say so, and hide what needs the network ([data-online]).
         (() => {
@@ -233,7 +248,7 @@ const SPLASH: [number, number, number][] = [
                 cta.querySelector("img").src = "/icon-192.png";
                 btn.addEventListener("click", () => {
                     hide(true);
-                    try { gtag("event", "app_store_click", { source: "install_cta" }); } catch {}
+                    try { gtag("event", "app_store_click", { source: "popup" }); } catch {}
                     location.href = cta.dataset.appStore;
                 });
                 whenEngaged(() => setTimeout(() => (cta.hidden = false), 1500));

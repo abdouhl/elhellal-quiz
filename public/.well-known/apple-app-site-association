@@ -1,0 +1,23 @@
+{
+    "applinks": {
+        "details": [
+            {
+                "appIDs": ["GH5W5LS8XK.com.elhellal.quiz"],
+                "components": [
+                    { "/": "/", "comment": "home" },
+                    { "/": "/en/" },
+                    { "/": "/es/" },
+                    { "/": "/daily*", "comment": "daily challenge" },
+                    { "/": "/en/daily*" },
+                    { "/": "/es/daily*" },
+                    { "/": "/play*", "comment": "endless play" },
+                    { "/": "/en/play*" },
+                    { "/": "/es/play*" },
+                    { "/": "/c/*", "comment": "a category" },
+                    { "/": "/en/c/*" },
+                    { "/": "/es/c/*" }
+                ]
+            }
+        ]
+    }
+}
