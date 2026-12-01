@@ -21,6 +21,9 @@ const { lang, pageTitle, pageDescription, canonicalUrl, ogImage, noindex } = Ast
 const alternates: Alternates = Astro.props.alternates ?? Object.fromEntries(LANGS.map((l) => [l, `${base(l)}/`]));
 const s = t(lang);
 const others = LANGS.filter((l) => l !== lang);
+/** The native app on the App Store (../elhellal-quiz-ios). */
+const IOS_APP_ID = "6835125340";
+const IOS_APP_URL = `https://apps.apple.com/app/id${IOS_APP_ID}`;
 /** iOS launch screens (built by scripts/build-splash.ts): portrait width × height in pixels, and pixel ratio. */
 const SPLASH: [number, number, number][] = [
     [1320, 2868, 3], [1206, 2622, 3], [1290, 2796, 3], [1179, 2556, 3], [1284, 2778, 3], [1170, 2532, 3],
@@ -55,6 +58,8 @@ const SPLASH: [number, number, number][] = [
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content={s.siteName} />
+    <!-- Safari's Smart App Banner: offers the native iOS app (or "Open" when it is installed). -->
+    <meta name="apple-itunes-app" content={`app-id=${IOS_APP_ID}`} />
     <link rel="preload" href="/woffs/ROM-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/woffs/ROM-Bold.woff2" as="font" type="font/woff2" crossorigin />
     <title>{pageTitle}</title>
@@ -102,6 +107,7 @@ const SPLASH: [number, number, number][] = [
         ))}
         <a href="https://elhellal.com">{s.footerHome}</a>
         {lang === "ar" && <a href="https://elhellal.com/app/?source=quiz">تطبيق الهلال</a>}
+        <a href={IOS_APP_URL} rel="noopener">{s.appStoreLink}</a>
     </footer>
 
     <!-- Offered once to visitors whose location or browser suggests the other language (see the script below). -->
@@ -121,13 +127,13 @@ const SPLASH: [number, number, number][] = [
 
     <!-- Arabic pages offer the elhellal.com app instead of this site's own: it has
          the question of the day (Explore tab) with the articles, quotes and books. -->
-    <div class="install-cta" id="install-cta" role="dialog" aria-labelledby="install-cta-title" data-hellal={lang === "ar" ? "" : undefined} hidden>
+    <div class="install-cta" id="install-cta" role="dialog" aria-labelledby="install-cta-title" data-hellal={lang === "ar" ? "" : undefined} data-app-store={IOS_APP_URL} hidden>
         <img src={lang === "ar" ? "https://elhellal.com/icon-192.png" : "/icon-192.png"} alt="" width="40" height="40" />
         <div class="install-cta-text">
-            <strong id="install-cta-title">{lang === "ar" ? "ثبّت تطبيق الهلال" : s.installTitle}</strong>
-            <span id="install-cta-desc" data-ios={s.installIos}>{lang === "ar" ? "سؤال كل يوم مع المقالات والاقتباسات وملخصات الكتب، في تطبيق واحد يعمل دون إنترنت." : s.installDesc}</span>
+            <strong id="install-cta-title" data-ios={s.appStoreTitle}>{lang === "ar" ? "ثبّت تطبيق الهلال" : s.installTitle}</strong>
+            <span id="install-cta-desc" data-ios={s.appStoreDesc}>{lang === "ar" ? "سؤال كل يوم مع المقالات والاقتباسات وملخصات الكتب، في تطبيق واحد يعمل دون إنترنت." : s.installDesc}</span>
         </div>
-        <button type="button" class="install-cta-btn" id="install-cta-btn">{lang === "ar" ? "ثبّته" : s.install}</button>
+        <button type="button" class="install-cta-btn" id="install-cta-btn" data-ios={s.appStoreBtn}>{lang === "ar" ? "ثبّته" : s.install}</button>
         <button type="button" class="install-cta-close" id="install-cta-close" aria-label={s.close}>×</button>
     </div>
 
@@ -217,20 +223,27 @@ const SPLASH: [number, number, number][] = [
                 if (remember) try { localStorage.setItem(KEY, String(Date.now())); } catch {}
             };
             document.getElementById("install-cta-close").addEventListener("click", () => hide(true));
+            const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && navigator.platform === "MacIntel";
+            if (ios) {
+                // iPhone/iPad, every language: offer the native app on the App Store.
+                const title = document.getElementById("install-cta-title");
+                title.textContent = title.dataset.ios;
+                desc.textContent = desc.dataset.ios;
+                btn.textContent = btn.dataset.ios;
+                cta.querySelector("img").src = "/icon-192.png";
+                btn.addEventListener("click", () => {
+                    hide(true);
+                    try { gtag("event", "app_store_click", { source: "install_cta" }); } catch {}
+                    location.href = cta.dataset.appStore;
+                });
+                whenEngaged(() => setTimeout(() => (cta.hidden = false), 1500));
+                return;
+            }
             if (hellal) {
                 btn.addEventListener("click", () => {
                     hide(true);
                     location.href = "https://elhellal.com/app/?source=quiz";
                 });
-                whenEngaged(() => setTimeout(() => (cta.hidden = false), 1500));
-                return;
-            }
-
-            const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && navigator.platform === "MacIntel";
-            if (ios) {
-                // iOS has no install prompt API: show manual instructions instead.
-                desc.textContent = desc.dataset.ios;
-                btn.hidden = true;
                 whenEngaged(() => setTimeout(() => (cta.hidden = false), 1500));
                 return;
             }

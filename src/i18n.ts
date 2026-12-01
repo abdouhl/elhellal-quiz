@@ -46,8 +46,11 @@ const ar = {
     suggestYes: "العب بالعربية",
     installTitle: "ثبّت اختبار الهلال",
     installDesc: "العب بسرعة من شاشتك الرئيسية، حتى بدون إنترنت.",
-    installIos: "اضغط على زر المشاركة ⎋ ثم «إضافة إلى الشاشة الرئيسية».",
     install: "تثبيت",
+    appStoreTitle: "اختبار الهلال على الآيفون",
+    appStoreDesc: "التطبيق المجاني: تصنيفك، تحدي اليوم وتذكير يومي.",
+    appStoreBtn: "حمّله",
+    appStoreLink: "التطبيق على App Store",
     close: "إغلاق",
 
     labels: {
@@ -313,8 +316,11 @@ const en: Strings = {
     suggestYes: "Play in English",
     installTitle: "Install Elhellal Quiz",
     installDesc: "Play right from your home screen, even offline.",
-    installIos: "Tap the Share button ⎋, then “Add to Home Screen”.",
     install: "Install",
+    appStoreTitle: "Hellal Quiz for iPhone",
+    appStoreDesc: "The free app: your rating, the daily challenge and a daily reminder.",
+    appStoreBtn: "Get",
+    appStoreLink: "iPhone app",
     close: "Close",
 
     labels: {
@@ -571,8 +577,11 @@ const es: Strings = {
     suggestYes: "Jugar en español",
     installTitle: "Instala Elhellal Quiz",
     installDesc: "Juega directamente desde tu pantalla de inicio, incluso sin conexión.",
-    installIos: "Toca el botón Compartir ⎋ y luego «Añadir a pantalla de inicio».",
     install: "Instalar",
+    appStoreTitle: "Hellal Quiz para iPhone",
+    appStoreDesc: "La app gratis: tu puntuación, el reto diario y un recordatorio.",
+    appStoreBtn: "Obtener",
+    appStoreLink: "App para iPhone",
     close: "Cerrar",
 
     labels: {
