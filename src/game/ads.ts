@@ -38,8 +38,14 @@ export function adsOn(): boolean {
     );
 }
 
-/** At most one full-screen ad break a minute, counted across pages (rewarded ads count too). */
-export const AD_INTERVAL_MS = 60_000;
+/**
+ * At most one full-screen ad break every 45s, counted across pages (rewarded ads count too). Shorter than
+ * the iOS app's minute: web visits are short, and most ended before a break was ever due.
+ * Keep in step with data-ad-frequency-hint in AdsLoader.astro.
+ */
+export const AD_INTERVAL_MS = 45_000;
+/** A first visit's first interstitial may come this soon (still only on a tap on "next" or a link). */
+const FIRST_AD_AFTER_MS = 20_000;
 const AD_AT = "quiz.adAt";
 /** Kept in memory as well, for browsers that block storage. */
 let lastAt = 0;
@@ -50,15 +56,15 @@ const lastBreak = () => {
         return lastAt;
     }
 };
-/** Notes that an ad break was just asked for (or a rewarded ad played), restarting the minute. */
-export function noteBreak() {
-    lastAt = Date.now();
+/** Notes that an ad break was just asked for (or a rewarded ad played), restarting the interval. */
+export function noteBreak(at = Date.now()) {
+    lastAt = at;
     try {
         localStorage.setItem(AD_AT, String(lastAt));
     } catch {}
 }
-// A first visit gets its first minute without an interstitial.
-if (!lastBreak()) noteBreak();
+// A first visit gets FIRST_AD_AFTER_MS without an interstitial, not a whole interval.
+if (!lastBreak()) noteBreak(Date.now() - AD_INTERVAL_MS + FIRST_AD_AFTER_MS);
 /** Whether an interstitial may be asked for now. */
 export const breakDue = () => adsOn() && Date.now() - lastBreak() >= AD_INTERVAL_MS;
 

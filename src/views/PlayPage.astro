@@ -3,6 +3,7 @@
 // opened from the home hub. One page for every mode, so it is indexed as the home page.
 import Layout from "../layouts/Layout.astro";
 import Quiz from "../components/Quiz.astro";
+import DisplayAd from "../components/DisplayAd.astro";
 import { SITE, homeUrl, ogUrl, pageAlternates } from "../game/seo";
 import { base, t } from "../i18n";
 import type { Lang } from "../i18n";
@@ -20,4 +21,9 @@ const s = t(lang);
     alternates={pageAlternates((l) => `${base(l)}/play/`)}
 >
     <Quiz lang={lang} />
+
+    <!-- Below the game, never inside it; on wide desktop screens, a rail at each side as well. -->
+    <DisplayAd lang={lang} />
+    <DisplayAd lang={lang} kind="rail" side="start" />
+    <DisplayAd lang={lang} kind="rail" side="end" />
 </Layout>

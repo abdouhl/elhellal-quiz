@@ -6,8 +6,8 @@
 // sites get short visits, and waiting for a scroll or 3s of idle lost the ads of
 // visitors who left early. adsbygoogle.push({}) calls made before then just queue.
 //
-// H5 Games Ads run in the game; the search landing pages (/q/, /c/) also carry display units
-// (src/components/DisplayAd.astro), below the game. No Auto ads (anchor, vignette, in-page): they are
+// H5 Games Ads run in the game; the pages also carry display units (src/components/DisplayAd.astro):
+// a banner below the game, and on the game pages on wide desktop screens a rail at each side. No Auto ads (anchor, vignette, in-page): they are
 // switched on or off per site in the AdSense dashboard, so keep them OFF for quiz.elhellal.com there.
 //
 // Flags on <html>: data-no-ads on noindex pages, data-ads-blocked when the script fails (blocker);
@@ -74,7 +74,7 @@
                     }
                 }, Object.assign(
                     // Google's own cap between interstitials; src/game/ads.ts adds the quiz's rules on top.
-                    { "data-ad-client": "ca-pub-3610150616518651", "data-ad-frequency-hint": "60s" },
+                    { "data-ad-client": "ca-pub-3610150616518651", "data-ad-frequency-hint": "45s" },
                     test ? { "data-adbreak-test": "on" } : {}
                 ));
             });

@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Daily from "../components/Daily.astro";
+import DisplayAd from "../components/DisplayAd.astro";
 import { SITE, ogUrl, pageAlternates } from "../game/seo";
 import { base, t } from "../i18n";
 import type { Lang } from "../i18n";
@@ -18,4 +19,9 @@ const s = t(lang);
     alternates={pageAlternates((l) => `${base(l)}/daily/`)}
 >
     <Daily lang={lang} />
+
+    <!-- Below the game, never inside it; on wide desktop screens, a rail at each side as well. -->
+    <DisplayAd lang={lang} />
+    <DisplayAd lang={lang} kind="rail" side="start" />
+    <DisplayAd lang={lang} kind="rail" side="end" />
 </Layout>

@@ -1,6 +1,6 @@
 ---
-// An AdSense display unit for the pages people land on from search (/q/, /c/): never inside the game's
-// card or controls, always below them, so a tap meant for the game can't land on an ad.
+// An AdSense display unit: never inside the game's card or controls, always below them (or, on wide
+// desktop screens, in a rail beside them), so a tap meant for the game can't land on an ad.
 // The slots are the elhellal sister sites' shared units (same publisher). Each unit is only requested
 // once it comes within ~300px of the screen, so the ads that load are seen (viewability drives bids).
 // Nothing shows on noindex pages, inside the elhellal.com app's frame, behind a blocker, or when Google
@@ -10,21 +10,31 @@ import type { Lang } from "../i18n";
 
 export interface Props {
     lang: Lang;
-    /** "display": a responsive banner; "in-article": a native unit that sits in a list or text. */
-    kind?: "display" | "in-article";
+    /**
+     * "display": a responsive banner; "in-article": a native unit that sits in a list or text;
+     * "rail": a vertical unit fixed at one side of the screen, shown only on wide desktop screens
+     * (narrower screens never request it: hidden units are dropped before any request).
+     */
+    kind?: "display" | "in-article" | "rail";
+    /** For a rail: which side (start is the right in Arabic, the left in English and Spanish). */
+    side?: "start" | "end";
+    /** For a rail beside a 960px page (the home hub) rather than the 640px game column. */
+    wide?: boolean;
     className?: string;
 }
 
-const SLOTS = { display: "2951250905", "in-article": "8525183818" };
-const { lang, kind = "display", className = "" } = Astro.props;
+const SLOTS = { display: "2951250905", "in-article": "8525183818", rail: "2951250905" };
+const { lang, kind = "display", side = "start", wide = false, className = "" } = Astro.props;
 const label = t(lang).ad;
 ---
 
-<div class:list={["ad-unit", `ad-${kind}`, className]} aria-label={label}>
+<div class:list={["ad-unit", `ad-${kind}`, kind === "rail" && `ad-rail-${side}`, kind === "rail" && wide && "ad-rail-wide", className]} aria-label={label}>
     <span class="ad-unit-label">{label}</span>
     {
         kind === "in-article" ? (
             <ins class="adsbygoogle" style="display:block; text-align:center;" data-ad-client="ca-pub-3610150616518651" data-ad-slot={SLOTS[kind]} data-ad-format="fluid" data-ad-layout="in-article" />
+        ) : kind === "rail" ? (
+            <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-3610150616518651" data-ad-slot={SLOTS[kind]} data-ad-format="vertical" />
         ) : (
             <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-3610150616518651" data-ad-slot={SLOTS[kind]} data-ad-format="auto" data-full-width-responsive="true" />
         )
@@ -91,13 +101,59 @@ const label = t(lang).ad;
         line-height: 1.4;
         color: var(--ink-muted, rgb(255 255 255 / 0.45));
     }
+
+    /*
+     * Desktop rails: fixed beside the page, vertically centred, with a 16px margin from the screen edge.
+     * A rail only shows where it fits next to the content without touching it: 160px wide beside the
+     * 640px game column from 1000px, 300px wide from 1300px; beside the 960px hub, from 1320px and 1620px.
+     * The screen must also be tall enough for a 600px unit and its label.
+     */
+    .ad-rail {
+        display: none;
+        position: fixed;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 1;
+        width: 160px;
+        max-width: none;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+    }
+    .ad-rail-start {
+        inset-inline-start: 16px;
+    }
+    .ad-rail-end {
+        inset-inline-end: 16px;
+    }
+    @media (min-width: 1000px) and (min-height: 700px) {
+        .ad-rail:not(.ad-rail-wide) {
+            display: flex;
+        }
+    }
+    @media (min-width: 1300px) and (min-height: 700px) {
+        .ad-rail:not(.ad-rail-wide) {
+            width: 300px;
+        }
+    }
+    @media (min-width: 1320px) and (min-height: 700px) {
+        .ad-rail-wide {
+            display: flex;
+        }
+    }
+    @media (min-width: 1620px) and (min-height: 700px) {
+        .ad-rail-wide {
+            width: 300px;
+        }
+    }
 </style>
 
 <style is:global>
-    /* No box at all where no ad can or did show (an empty "ad" label looks broken). */
+    /* No box at all where no ad can or did show (an empty "ad" label looks broken).
+       !important: it must win over the rails' media queries, which show them on wide screens. */
     html:is([data-embedded], [data-no-ads], [data-ads-blocked]) .ad-unit,
     .ad-unit:has(ins.adsbygoogle[data-ad-status="unfilled"]) {
-        display: none;
+        display: none !important;
     }
     /* In a list of links (the category pages), the unit takes a row of its own. */
     li.ad-row {
