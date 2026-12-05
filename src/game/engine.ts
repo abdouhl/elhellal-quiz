@@ -1,8 +1,10 @@
 import type { Lang, Strings } from "../i18n";
+import { FLAG_ART, NEAR, PAINTS } from "./flagpaint";
+import type { Paint } from "./flagpaint";
 import { letters, mathPuzzle, randomLetters, wordLetters, wordSearch } from "./kinds";
 
 export type Category = "geo" | "sci" | "hist" | "gen" | "lang" | "lit" | "quote" | "flag" | "face" | "place" | "tf" | "first" | "more" | "year" | "order" | "typed"
-    | "tiles" | "missing" | "odd" | "match" | "blur" | "zoom" | "pics4" | "rank" | "sort" | "tapall" | "math" | "search";
+    | "tiles" | "missing" | "odd" | "match" | "blur" | "zoom" | "pics4" | "rank" | "sort" | "tapall" | "math" | "search" | "paint";
 export type CategoryFilter = Category | "all";
 
 export interface Question {
@@ -48,6 +50,11 @@ export interface Question {
     tapall?: { images: string[]; names: string[]; solution: boolean[] };
     /** word search (no options): a size×size grid of letters (row-major), and the words to find, each with its picture and cells */
     search?: { size: number; grid: string[]; words: { name: string; image: string; cells: number[] }[] };
+    /**
+     * paint the flag (no options): the flag's height (it is 300 wide), its regions (SVG paths; `line` when drawn
+     * as a stroke of that width), the paint pots (colours), each region's pot, and the real flag's picture (shown once answered)
+     */
+    paint?: { h: number; parts: { d: string; line?: number }[]; palette: string[]; solution: number[]; picture: string };
 }
 
 export const CATEGORY_ICONS: Record<Category, string> = {
@@ -79,6 +86,7 @@ export const CATEGORY_ICONS: Record<Category, string> = {
     tapall: "✅",
     math: "🧮",
     search: "🔎",
+    paint: "🎨",
 };
 const CATEGORY_ORDER = Object.keys(CATEGORY_ICONS) as Category[];
 
@@ -130,7 +138,8 @@ type Source =
     | { kind: "sort"; i: number }
     | { kind: "tapall"; i: number }
     | { kind: "math"; i: number }
-    | { kind: "search"; i: number };
+    | { kind: "search"; i: number }
+    | { kind: "paint"; i: number };
 
 const SRC_PREFIX = {
     bank: "b",
@@ -151,7 +160,7 @@ const SRC_PREFIX = {
     search: "w",
 } as const;
 /** Kinds made from a picture, by id prefix. */
-const PIC_PREFIX = { pic: "p", blur: "bl", zoom: "z", pics4: "pp" } as const;
+const PIC_PREFIX = { pic: "p", blur: "bl", zoom: "z", pics4: "pp", paint: "pt" } as const;
 
 /** Categories no longer played or published; their ids stay registered so earlier daily sets still rebuild. */
 const RETIRED: ReadonlySet<Category> = new Set(["quote"]);
@@ -161,10 +170,10 @@ const RETIRED: ReadonlySet<Category> = new Set(["quote"]);
  * them changes no existing id, page or daily set.
  */
 const PLAY_ONLY: ReadonlySet<Category> = new Set([
-    "order", "typed", "tiles", "missing", "odd", "match", "blur", "zoom", "pics4", "rank", "sort", "tapall", "math", "search",
+    "order", "typed", "tiles", "missing", "odd", "match", "blur", "zoom", "pics4", "rank", "sort", "tapall", "math", "search", "paint",
 ]);
 /** The generated question kinds, for the lobby's list of question types (each also plays inside the mix). */
-export const QUESTION_TYPES: readonly Category[] = ["tiles", "missing", "odd", "match", "blur", "zoom", "pics4", "rank", "sort", "tapall", "math", "search"];
+export const QUESTION_TYPES: readonly Category[] = ["tiles", "missing", "odd", "match", "blur", "zoom", "pics4", "rank", "sort", "tapall", "math", "search", "paint"];
 /** Left out of the mixed endless deck: they open the keyboard, so they are played on purpose (?cat=typed). */
 const NOT_IN_MIX: ReadonlySet<Category> = new Set(["typed"]);
 
@@ -310,6 +319,7 @@ function srcId(s: Source, pics: Pic[]): string {
         case "blur":
         case "zoom":
         case "pics4":
+        case "paint":
             return `${PIC_PREFIX[s.kind]}-${pics[s.i].k}-${pics[s.i].s}`;
         case "tiles":
             return s.pic ? `lp-${pics[s.i].k}-${pics[s.i].s}` : `l${s.i}`;
@@ -559,6 +569,9 @@ export function createEngine(content: Content, s: Strings) {
     const searchable = flags.filter((i) => wordLetters(pics[i].a, 4, SEARCH_SIZE, 1));
     if (searchable.length >= 8) for (let i = 0; i < SEARCH_SETS; i++) add("search", { kind: "search", i });
 
+    // The flags drawn as regions to colour in.
+    flags.forEach((i) => FLAG_ART[pics[i].s] && add("paint", { kind: "paint", i }));
+
     /** Playable categories: retired ones and ones this language has no questions in are left out. */
     const categories = CATEGORY_ORDER.filter((c) => !RETIRED.has(c) && pools[c].length > 0);
 
@@ -754,6 +767,25 @@ export function createEngine(content: Content, s: Strings) {
                     }
                 }
             }
+            case "paint": {
+                const p = pics[src.i];
+                const art = FLAG_ART[p.s];
+                const used = [...new Set(art.parts.map(([c]) => c))];
+                // Two decoy pots, never a near shade of a colour the flag uses (blue for sky, maroon for red…).
+                const far = (Object.keys(PAINTS) as Paint[]).filter((c) => !used.includes(c) && !used.some((u) => NEAR[u]?.includes(c)));
+                const pots = shuffle([...used, ...pick(far, 2, [], rand)], rand);
+                return {
+                    ...base,
+                    text: s.paintPrompt(p.a),
+                    paint: {
+                        h: art.h,
+                        parts: art.parts.map(([, d, line]) => (line ? { d, line } : { d })),
+                        palette: pots.map((c) => PAINTS[c]),
+                        solution: art.parts.map(([c]) => pots.indexOf(c)),
+                        picture: picUrl(src.i),
+                    },
+                };
+            }
         }
     }
 
@@ -762,7 +794,7 @@ export function createEngine(content: Content, s: Strings) {
         if (q.isQuote) return s.quoteTitle(q.text);
         if (q.claim) return s.claimTitle(q.text, q.claim);
         if (q.year) return s.yearTitle(q.text);
-        if (q.options.length === 2) return `${q.text.replace(/[؟?]$/, "")}: ${q.options[0]}${s.or}${q.options[1]}${s.qMark}`;
+        if (q.options.length === 2) return `${q.text.replace(/[؟?？]$/, "")}: ${q.options[0]}${s.or}${q.options[1]}${s.qMark}`;
         return q.text;
     }
 

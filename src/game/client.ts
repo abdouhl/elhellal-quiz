@@ -3,7 +3,7 @@ import { DEFAULT_LANG, base, t } from "../i18n";
 import type { Lang } from "../i18n";
 import { dayKey } from "./engine";
 import type { Question } from "./engine";
-import { matchBox, numpadBox, searchBox, showExtra, sortBox, tapAllBox, tilesBox } from "./widgets";
+import { matchBox, numpadBox, paintBox, searchBox, showExtra, sortBox, tapAllBox, tilesBox } from "./widgets";
 import type { Done } from "./widgets";
 
 export const SITE = "https://quiz.elhellal.com";
@@ -15,7 +15,7 @@ export const s = t(lang);
 export const home = `${base(lang)}/`;
 
 /** Loads this language's engine; only that language's questions are downloaded. */
-const ENGINES: Record<Lang, () => Promise<typeof import("./ar")>> = { ar: () => import("./ar"), en: () => import("./en"), es: () => import("./es") };
+const ENGINES: Record<Lang, () => Promise<typeof import("./ar")>> = { ar: () => import("./ar"), en: () => import("./en"), es: () => import("./es"), ja: () => import("./ja") };
 export const loadEngine = () => ENGINES[lang]().then((m) => m.engine);
 
 /**
@@ -114,6 +114,7 @@ export function renderAnswers(q: Question, opts: HTMLElement, onYear: (guess: nu
     if (q.sort) return opts.replaceChildren(sortBox(q.sort, onDone));
     if (q.tapall) return opts.replaceChildren(tapAllBox(q.tapall, onDone));
     if (q.search) return opts.replaceChildren(searchBox(q.search, onDone));
+    if (q.paint) return opts.replaceChildren(paintBox(q.paint, onDone));
     opts.replaceChildren(
         ...q.options.map((text, i) => {
             const b = document.createElement("button");
@@ -260,7 +261,7 @@ function orderPicker({ items, solution, labels, hint }: NonNullable<Question["or
     return box;
 }
 
-/** Lowercase letters and digits only: no marks or hamzas, one alef/ya/ha, no articles ("ال", the, el…). */
+/** Lowercase letters and digits only: no marks or hamzas, one alef/ya/ha, katakana as hiragana, no articles ("ال", the, el…). */
 export function normalizeAnswer(text: string): string {
     return text
         .normalize("NFKD")
@@ -273,6 +274,7 @@ export function normalizeAnswer(text: string): string {
         .replace(/ـ/g, "")
         .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
         .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
+        .replace(/[ァ-ヶ]/g, (k) => String.fromCharCode(k.charCodeAt(0) - 0x60))
         .split(/[^\p{L}\p{N}]+/u)
         .filter((w) => w && !ARTICLES.has(w))
         .map((w) => (w.length > 3 && w.startsWith("ال") ? w.slice(2) : w))

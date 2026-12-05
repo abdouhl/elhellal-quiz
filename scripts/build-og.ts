@@ -4,7 +4,7 @@
 // Run: bun scripts/build-og.ts
 import { Resvg } from "@resvg/resvg-js";
 import { decompress } from "wawoff2";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LANGS, t } from "../src/i18n";
@@ -28,6 +28,10 @@ const OG = {
         home: ["Un quiz sin fin", "Geografía, ciencia, historia, libros, banderas, personajes famosos y monumentos. ¿Hasta dónde llegarás?", "Cultura general"],
         daily: ["Reto diario", "10 preguntas nuevas cada día, las mismas para todos. ¿Superarás a tus amigos?", "Cada día"],
     },
+    ja: {
+        home: ["終わらないクイズ", "地理、科学、歴史、本、国旗、有名人、名所。どこまで続けられる？", "雑学クイズ"],
+        daily: ["デイリーチャレンジ", "毎日10問の新しい問題、全員に同じ問題。友だちに勝てるかな？", "毎日"],
+    },
 } as const satisfies Record<Lang, unknown>;
 
 // The site's ROM font has no Arabic glyphs (browsers fall back to a system font), so images use IBM Plex Sans Arabic.
@@ -45,6 +49,11 @@ for (const [name, woff2] of Object.entries(fonts)) {
     const file = path.join(fontDir, `${name}.ttf`);
     writeFileSync(file, Buffer.from(await decompress(readFileSync(path.join(root, woff2)))));
     fontFiles.push(file);
+}
+// Plex has no Japanese glyphs: use macOS's Hiragino Sans where it is installed (resvg falls back to it per glyph).
+for (const w of ["W3", "W6"]) {
+    const file = `/System/Library/Fonts/ヒラギノ角ゴシック ${w}.ttc`;
+    if (existsSync(file)) fontFiles.push(file);
 }
 const fontOptions = { fontFiles, loadSystemFonts: false, defaultFontFamily: FAMILY };
 
@@ -67,16 +76,26 @@ function measure(text: string, size: number, weight = 400): number {
     return w;
 }
 
+/** Chinese/Japanese characters, which can break anywhere (closing punctuation stays with the one before it). */
+const CJK = "\\u3040-\\u30ff\\u3400-\\u9fff\\uf900-\\ufaff\\uff01-\\uff60";
+const PIECE = new RegExp(`[${CJK}][、。，．！？」』）】ー・]*|[^${CJK}]+`, "gu");
+/** The text's breakable pieces, each with the separator that goes before it. */
+const pieces = (text: string): [string, string][] =>
+    text.split(/\s+/).flatMap((word) => (word.match(PIECE) ?? [word]).map((p, i): [string, string] => [i === 0 ? " " : "", p]));
+
 /** Greedy word wrap; the last allowed line is cut with "…" if the text doesn't fit. */
 function wrap(text: string, size: number, maxWidth: number, maxLines: number, weight = 400): string[] {
     const lines: string[] = [];
     let line = "";
-    for (const word of text.split(/\s+/)) {
-        const candidate = line ? `${line} ${word}` : word;
+    for (const [sep, word] of pieces(text)) {
+        const candidate = line ? `${line}${sep}${word}` : word;
         if (!line || measure(candidate, size, weight) <= maxWidth) line = candidate;
         else {
-            lines.push(line);
-            line = word;
+            // Japanese: break after the last sentence end (or a late comma) rather than mid-clause.
+            const cut = lang === "ja" ? Math.max(...["。", "！", "？"].map((p) => line.lastIndexOf(p)), line.lastIndexOf("、") > line.length / 2 ? line.lastIndexOf("、") : -1) : -1;
+            const head = cut > 0 && cut < line.length - 1 ? line.slice(0, cut + 1) : line;
+            lines.push(head);
+            line = line.slice(head.length) + word;
         }
     }
     lines.push(line);
@@ -84,6 +103,8 @@ function wrap(text: string, size: number, maxWidth: number, maxLines: number, we
     const kept = lines.slice(0, maxLines);
     let last = kept[maxLines - 1];
     while (last.includes(" ") && measure(`${last}…`, size, weight) > maxWidth) last = last.slice(0, last.lastIndexOf(" "));
+    // No spaces to cut at (Japanese): drop characters instead.
+    while (lang === "ja" && last.length > 1 && measure(`${last}…`, size, weight) > maxWidth) last = last.slice(0, -1);
     kept[maxLines - 1] = `${last}…`;
     return kept;
 }

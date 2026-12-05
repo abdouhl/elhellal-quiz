@@ -2,13 +2,13 @@
 // hashed build assets and fonts are cache-first. Cross-origin (ads) is untouched.
 // Question pictures live in their own cache, filled in the background (see "cache-pics"), and kept
 // across VERSION bumps so an update doesn't download them all again; bump PICS when a picture changes.
-const VERSION = "v5";
+const VERSION = "v6";
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
 const PICS = "pics-v1";
 /** Small bits of state pages hand over for background work (the last daily challenge played). */
 const META = "meta-v1";
-const LANGS = ["en", "es"];
+const LANGS = ["en", "es", "ja"];
 const PRECACHE = ["/", "/play/", "/manifest.webmanifest", ...LANGS.flatMap((l) => [`/${l}/`, `/${l}/play/`, `/${l}/manifest.webmanifest`]), "/favicon.svg", "/icon-192.png"];
 /** The offline fallback: the home page of the language the request is in. */
 const homeOf = (path) => {

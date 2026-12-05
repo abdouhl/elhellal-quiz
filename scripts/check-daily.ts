@@ -29,6 +29,11 @@ for (const lang of LANGS) {
     if (!fs.existsSync(file)) throw new Error(`No ${path.relative(ROOT, file)} — build first`);
     const local = JSON.parse(fs.readFileSync(file, "utf-8")) as AppFile;
     const res = await fetch(`${SITE}/app/${lang}.json`, { headers: { "cache-control": "no-cache" } });
+    // A language that isn't live yet has no sets anyone has played: nothing to protect.
+    if (res.status === 404) {
+        langs.push({ lang, liveBank: 0, localBank: local.bank.length, liveGenerated: "", changed: [] as string[], future: [] as string[], isNew: true });
+        continue;
+    }
     if (!res.ok) throw new Error(`${SITE}/app/${lang}.json: HTTP ${res.status}`);
     const live = (await res.json()) as AppFile;
     const changed: string[] = [];
@@ -38,7 +43,7 @@ for (const lang of LANGS) {
         if (!mine || mine.join() === ids.join()) continue;
         (key <= today ? changed : future).push(key);
     }
-    langs.push({ lang, liveBank: live.bank.length, localBank: local.bank.length, liveGenerated: live.generated, changed, future });
+    langs.push({ lang, liveBank: live.bank.length, localBank: local.bank.length, liveGenerated: live.generated, changed, future, isNew: false });
 }
 
 const gate = lastGate();
@@ -48,6 +53,10 @@ if (json) {
 } else {
     console.log(`Last gate: BANK_V${gate.bank?.n} = ${gate.bank?.v}, DAILY_V${gate.daily?.n} = ${gate.daily?.v} · today ${today}`);
     for (const l of langs) {
+        if (l.isNew) {
+            console.log(`${l.lang}: not live yet (new language) → ${l.localBank} local`);
+            continue;
+        }
         const rows = l.localBank - l.liveBank;
         console.log(`${l.lang}: bank ${l.liveBank} live → ${l.localBank} local${rows > 0 ? ` (+${rows} not live yet)` : ""}`);
         if (l.changed.length) console.log(`  ✗ ${l.changed.length} past/today set(s) would change: ${l.changed.join(", ")}`);

@@ -8,8 +8,10 @@ import numbersJson from "../data/numbers.json";
 import generatedJson from "../data/generated.json";
 import enJson from "../data/en.json";
 import esJson from "../data/es.json";
+import jaJson from "../data/ja.json";
 import type { Lang } from "../i18n";
 import { dayKey } from "./engine";
+import { FLAG_ART, NEAR, PAINTS } from "./flagpaint";
 import type { BankRow, Content, Engine, Metric, Pic } from "./engine";
 import type { Translation } from "./translated";
 
@@ -21,7 +23,7 @@ const bank = bankJson as BankRow[];
 const pics = picturesJson as Pic[];
 const { events, metrics } = numbersJson as Pick<Content, "events" | "metrics">;
 const { authors, books } = generatedJson as { authors: string[]; books: [string, number][] };
-const translations: Partial<Record<Lang, Translation>> = { en: enJson as Translation, es: esJson as Translation };
+const translations: Partial<Record<Lang, Translation>> = { en: enJson as Translation, es: esJson as Translation, ja: jaJson as Translation };
 
 /** One language's raw data: the Arabic files, or the translation laid over them index by index. */
 function content(lang: Lang) {
@@ -57,5 +59,12 @@ export function appData(lang: Lang, engine: Engine, now = new Date()) {
         authors: c.books ? authors : [],
         books: (c.books ?? []).map(([t, a]) => ({ t, a })),
         daily,
+        // Paint the flag: the paint pots, the shades never offered as each other's decoys, and the flags as
+        // regions ([paint, polygon path, line width?]). Apps before 1.2 ignore it.
+        paint: {
+            paints: Object.entries(PAINTS),
+            near: NEAR,
+            flags: Object.fromEntries(Object.entries(FLAG_ART).map(([slug, a]) => [slug, { h: a.h, parts: a.parts.map(([c, d, w]) => (w ? { c, d, w } : { c, d })) }])),
+        },
     };
 }

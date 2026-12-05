@@ -901,6 +901,50 @@ html:has(.app, .hub) .site-footer a { color: var(--ink-muted); }
 .ws-cell.found.ws-c1 { background: #b79cff; }
 .ws-cell.found.ws-c2 { background: #ffb26b; }
 .ws-cell.found.ws-c3 { background: #6fd6ff; }
+
+/* Paint the flag */
+.fp { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.fp-flag {
+    display: block;
+    width: min(100%, 340px);
+    height: auto;
+    max-height: 42vh;
+    border-radius: 6px;
+    box-shadow: 0 0 0 2px rgb(255 255 255 / 0.25), 0 8px 22px rgb(0 0 0 / 0.3);
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.fp-flag.fp-tap { animation: pop 0.2s ease-out; }
+.fp-part { stroke: rgb(20 24 40 / 0.45); stroke-width: 1; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill 0.15s; }
+.fp-part.fp-line { fill: none; stroke-width: revert-layer; vector-effect: none; transition: stroke 0.15s; }
+.fp-hit { fill: none; stroke: transparent; pointer-events: stroke; cursor: pointer; }
+.fp-part.fp-locked { cursor: default; }
+.fp-part.fp-left, .fp-part.fp-bad { animation: fp-blink 0.35s steps(2) 2; }
+.fp-part.fp-bad:not(.fp-line) { stroke: var(--wrong); stroke-width: 4; }
+@keyframes fp-blink { 50% { opacity: 0.25; } }
+.fp-done .fp-part:not(.fp-line) { stroke: none; cursor: default; }
+.fp-done .fp-part.fp-miss:not(.fp-line) { stroke: var(--wrong); stroke-width: 3; stroke-dasharray: 6 4; }
+.fp-done .fp-hit { pointer-events: none; }
+.fp-flag.right { box-shadow: 0 0 0 4px var(--right), 0 8px 22px rgb(0 0 0 / 0.3); animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1); }
+.fp-flag.wrong { box-shadow: 0 0 0 4px var(--wrong), 0 8px 22px rgb(0 0 0 / 0.3); }
+.fp-pots { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.fp-pot {
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 3px solid rgb(255 255 255 / 0.85);
+    border-radius: 50%;
+    background: var(--pot);
+    box-shadow: 0 3px 0 rgb(0 0 0 / 0.35);
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s;
+}
+.fp-pot[aria-pressed="true"] { transform: translateY(-4px) scale(1.12); box-shadow: 0 0 0 3px var(--gold), 0 6px 0 rgb(0 0 0 / 0.35); }
+.fp-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.fp-actions[hidden], .fp-pots[hidden] { display: none; }
+.fp-real { display: block; width: min(60%, 200px); border-radius: 4px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2); animation: card-in 0.3s ease-out; }
 .ws-skip:disabled { opacity: 0.5; }
 
 /* Number pad (math puzzles): a calculator, as in number-puzzle apps. */

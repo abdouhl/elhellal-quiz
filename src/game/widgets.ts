@@ -1,5 +1,5 @@
-// The controls of the interactive play-only kinds (letter tiles, match pairs, sort, tap all, word search) and
-// the extra lines some questions show under their text (missing letters, number puzzles). Each control calls
+// The controls of the interactive play-only kinds (letter tiles, match pairs, sort, tap all, word search, paint
+// the flag) and the extra lines some questions show under their text (missing letters, number puzzles). Each control calls
 // `onDone` once with the result, as the put-in-order and type-the-answer controls in client.ts do.
 import { DEFAULT_LANG, t } from "../i18n";
 import type { Lang } from "../i18n";
@@ -554,5 +554,137 @@ export function numpadBox({ answer }: NonNullable<Question["numpad"]>, onDone: D
         e.preventDefault();
     }
     document.addEventListener("keydown", onKey);
+    return box;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+let paintBoxes = 0;
+
+/**
+ * Paint the flag: the flag's outline with its regions hatched, and paint pots under it. Pick a pot, tap regions
+ * to colour them (tap again to repaint), then confirm. A first try with mistakes flashes the wrong regions and
+ * clears them for a second try; one hint paints a region. Once answered, the real flag is shown under it.
+ */
+export function paintBox({ h, parts, palette, solution, picture }: NonNullable<Question["paint"]>, onDone: Done): HTMLElement {
+    const box = el("div", "fp");
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", `0 0 300 ${h}`);
+    svg.setAttribute("class", "fp-flag");
+    svg.setAttribute("role", "img");
+    const hatch = `fp-hatch-${++paintBoxes}`;
+    svg.innerHTML = `<defs><pattern id="${hatch}" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#e9ecf2"/><rect width="4" height="10" fill="#cfd5e0"/></pattern></defs>`;
+    const pots = el("div", "fp-pots");
+    const tip = el("p", "ord-hint", s.paintTip);
+    const actions = el("div", "fp-actions");
+    const hint = button("brag fp-hint", `💡 ${s.paintHint}`);
+    const go = button("next fp-go", s.confirm);
+    actions.append(hint, go);
+    box.append(svg, pots, tip, actions);
+
+    /** Each region's pot, or null while unpainted; hinted regions are locked. */
+    const painted: (number | null)[] = parts.map(() => null);
+    const locked = parts.map(() => false);
+    let pot = 0;
+    let tries = 0;
+    let done = false;
+
+    const shapes = parts.map(({ d, line }, k) => {
+        const path = document.createElementNS(SVG_NS, "path");
+        path.setAttribute("d", d);
+        path.setAttribute("class", line ? "fp-part fp-line" : "fp-part");
+        if (line) path.setAttribute("stroke-width", String(line));
+        else path.setAttribute("fill-rule", "evenodd");
+        svg.append(path);
+        // A line is thin: a wider see-through stroke on top takes its taps.
+        const target = line ? document.createElementNS(SVG_NS, "path") : path;
+        if (line) {
+            target.setAttribute("d", d);
+            target.setAttribute("class", "fp-hit");
+            target.setAttribute("stroke-width", String(Math.max(line, 22)));
+            svg.append(target);
+        }
+        target.addEventListener("click", () => {
+            if (done || locked[k]) return;
+            painted[k] = pot;
+            draw(k);
+            replay(svg as unknown as HTMLElement, "fp-tap");
+        });
+        return path;
+    });
+    function draw(k: number) {
+        const colour = painted[k] === null ? `url(#${hatch})` : palette[painted[k]!];
+        shapes[k].style.setProperty(parts[k].line ? "stroke" : "fill", parts[k].line && painted[k] === null ? "#b7bfcc" : colour);
+    }
+    shapes.forEach((_, k) => draw(k));
+
+    const potEls = palette.map((colour, k) => {
+        const b = button("fp-pot");
+        b.style.setProperty("--pot", colour);
+        b.setAttribute("aria-label", s.n(k + 1));
+        b.setAttribute("aria-pressed", String(k === pot));
+        b.addEventListener("click", () => {
+            if (done) return;
+            pot = k;
+            potEls.forEach((p, j) => p.setAttribute("aria-pressed", String(j === k)));
+        });
+        return b;
+    });
+    pots.append(...potEls);
+
+    function finish(ok: boolean, wrong: number[]) {
+        done = true;
+        parts.forEach((_, k) => {
+            painted[k] = solution[k];
+            draw(k);
+        });
+        wrong.forEach((k) => shapes[k].classList.add("fp-miss"));
+        svg.classList.add("fp-done", ok ? "right" : "wrong");
+        box.querySelectorAll("button").forEach((b) => (b.disabled = true));
+        actions.hidden = true;
+        pots.hidden = true;
+        const real = img(picture);
+        real.className = "fp-real";
+        tip.replaceWith(real);
+        onDone(ok, ok ? "" : s.mistakes(wrong.length));
+    }
+    go.addEventListener("click", () => {
+        if (done) return;
+        if (painted.includes(null)) {
+            tip.textContent = s.paintLeft;
+            replay(tip, "shake");
+            // Flash the regions still left.
+            shapes.forEach((p, k) => painted[k] === null && p.classList.add("fp-left"));
+            setTimeout(() => shapes.forEach((p) => p.classList.remove("fp-left")), 900);
+            return;
+        }
+        const wrong = parts.flatMap((_, k) => (painted[k] !== solution[k] ? [k] : []));
+        if (!wrong.length) return finish(true, []);
+        if (++tries >= 2) return finish(false, wrong);
+        // A second try: the wrong regions flash, then go back to unpainted.
+        tip.textContent = s.mistakes(wrong.length);
+        replay(svg as unknown as HTMLElement, "shake");
+        wrong.forEach((k) => shapes[k].classList.add("fp-bad"));
+        setTimeout(() => {
+            wrong.forEach((k) => {
+                shapes[k].classList.remove("fp-bad");
+                if (!done) {
+                    painted[k] = null;
+                    draw(k);
+                }
+            });
+        }, 700);
+    });
+    hint.addEventListener("click", () => {
+        if (done) return;
+        const left = parts.flatMap((_, k) => (painted[k] !== solution[k] ? [k] : []));
+        if (!left.length) return;
+        // The biggest-looking first: the first such region in drawing order is usually the field or a stripe.
+        const k = left[0];
+        painted[k] = solution[k];
+        locked[k] = true;
+        draw(k);
+        shapes[k].classList.add("fp-locked");
+        hint.disabled = true;
+    });
     return box;
 }
