@@ -297,6 +297,7 @@ const SPLASH: [number, number, number][] = [
                 ar: "dz ma tn ly eg sd mr so dj km sa ae qa bh kw om ye iq sy jo lb ps".split(" "),
                 es: "es mx ar co pe ve cl ec gt cu bo do hn py sv ni cr pa uy pr gq".split(" "),
                 ja: ["jp"],
+                zh: "cn tw hk mo sg".split(" "),
             };
             const browser = (code) => (navigator.languages || [navigator.language]).some((l) => new RegExp(`^${code}\\b`, "i").test(l));
             fetch("/api/geo")
@@ -304,8 +305,8 @@ const SPLASH: [number, number, number][] = [
                 .then(({ country }) => {
                     const c = String(country || "").toLowerCase();
                     const fits = (code) => COUNTRIES[code].includes(c) || browser(code);
-                    // Arabic first, then Spanish, then Japanese; otherwise English, or — country unknown — stay put.
-                    const want = fits("ar") ? "ar" : fits("es") ? "es" : fits("ja") ? "ja" : country ? "en" : lang;
+                    // Arabic first, then Spanish, then Japanese, then Chinese; otherwise English, or — country unknown — stay put.
+                    const want = fits("ar") ? "ar" : fits("es") ? "es" : fits("ja") ? "ja" : fits("zh") ? "zh" : country ? "en" : lang;
                     if (want === lang) return;
                     const cta = document.querySelector(`[data-lang-cta="${want}"]`);
                     if (!cta) return;

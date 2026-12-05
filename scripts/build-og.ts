@@ -28,6 +28,10 @@ const OG = {
         home: ["Un quiz sin fin", "Geografía, ciencia, historia, libros, banderas, personajes famosos y monumentos. ¿Hasta dónde llegarás?", "Cultura general"],
         daily: ["Reto diario", "10 preguntas nuevas cada día, las mismas para todos. ¿Superarás a tus amigos?", "Cada día"],
     },
+    zh: {
+        home: ["永无止境的问答", "地理、科学、历史、书籍、国旗、名人和名胜。你能走多远？", "知识问答"],
+        daily: ["每日挑战", "每天10道新题，所有人题目相同。你能赢过朋友吗？", "每天"],
+    },
     ja: {
         home: ["終わらないクイズ", "地理、科学、歴史、本、国旗、有名人、名所。どこまで続けられる？", "雑学クイズ"],
         daily: ["デイリーチャレンジ", "毎日10問の新しい問題、全員に同じ問題。友だちに勝てるかな？", "毎日"],
@@ -50,12 +54,13 @@ for (const [name, woff2] of Object.entries(fonts)) {
     writeFileSync(file, Buffer.from(await decompress(readFileSync(path.join(root, woff2)))));
     fontFiles.push(file);
 }
-// Plex has no Japanese glyphs: use macOS's Hiragino Sans where it is installed (resvg falls back to it per glyph).
-for (const w of ["W3", "W6"]) {
-    const file = `/System/Library/Fonts/ヒラギノ角ゴシック ${w}.ttc`;
-    if (existsSync(file)) fontFiles.push(file);
-}
-const fontOptions = { fontFiles, loadSystemFonts: false, defaultFontFamily: FAMILY };
+// Plex has no Chinese or Japanese glyphs: use macOS's Hiragino Sans (Japanese) and Hiragino Sans GB (Simplified
+// Chinese) where they are installed; resvg falls back to them per glyph, in file order, so each language lists its own first.
+const present = (files: string[]) => files.filter((f) => existsSync(f));
+const JA_FONTS = present(["W3", "W6"].map((w) => `/System/Library/Fonts/ヒラギノ角ゴシック ${w}.ttc`));
+const ZH_FONTS = present(["/System/Library/Fonts/Hiragino Sans GB.ttc"]);
+const fontsFor = (l: Lang) => ({ fontFiles: [...fontFiles, ...(l === "zh" ? [...ZH_FONTS, ...JA_FONTS] : [...JA_FONTS, ...ZH_FONTS])], loadSystemFonts: false, defaultFontFamily: FAMILY });
+const fontOptions = () => fontsFor(lang);
 
 const W = 1200;
 const H = 630;
@@ -66,11 +71,11 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 const widthCache = new Map<string, number>();
 function measure(text: string, size: number, weight = 400): number {
-    const key = `${size}|${weight}|${text}`;
+    const key = `${lang}|${size}|${weight}|${text}`;
     let w = widthCache.get(key);
     if (w === undefined) {
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="${size * 2}"><text x="0" y="${size}" font-size="${size}" font-weight="${weight}">${esc(text)}</text></svg>`;
-        w = new Resvg(svg, { font: fontOptions }).getBBox()?.width ?? 0;
+        w = new Resvg(svg, { font: fontOptions() }).getBBox()?.width ?? 0;
         widthCache.set(key, w);
     }
     return w;
@@ -78,7 +83,7 @@ function measure(text: string, size: number, weight = 400): number {
 
 /** Chinese/Japanese characters, which can break anywhere (closing punctuation stays with the one before it). */
 const CJK = "\\u3040-\\u30ff\\u3400-\\u9fff\\uf900-\\ufaff\\uff01-\\uff60";
-const PIECE = new RegExp(`[${CJK}][、。，．！？」』）】ー・]*|[^${CJK}]+`, "gu");
+const PIECE = new RegExp(`[${CJK}][、。，．！？；：」』）】”ー・]*|[^${CJK}]+`, "gu");
 /** The text's breakable pieces, each with the separator that goes before it. */
 const pieces = (text: string): [string, string][] =>
     text.split(/\s+/).flatMap((word) => (word.match(PIECE) ?? [word]).map((p, i): [string, string] => [i === 0 ? " " : "", p]));
@@ -91,8 +96,8 @@ function wrap(text: string, size: number, maxWidth: number, maxLines: number, we
         const candidate = line ? `${line}${sep}${word}` : word;
         if (!line || measure(candidate, size, weight) <= maxWidth) line = candidate;
         else {
-            // Japanese: break after the last sentence end (or a late comma) rather than mid-clause.
-            const cut = lang === "ja" ? Math.max(...["。", "！", "？"].map((p) => line.lastIndexOf(p)), line.lastIndexOf("、") > line.length / 2 ? line.lastIndexOf("、") : -1) : -1;
+            // Chinese/Japanese: break after the last sentence end (or a late comma) rather than mid-clause.
+            const cut = cjk() ? Math.max(...["。", "！", "？"].map((p) => line.lastIndexOf(p)), ...["、", "，"].map((c) => (line.lastIndexOf(c) > line.length / 2 ? line.lastIndexOf(c) : -1))) : -1;
             const head = cut > 0 && cut < line.length - 1 ? line.slice(0, cut + 1) : line;
             lines.push(head);
             line = line.slice(head.length) + word;
@@ -103,14 +108,15 @@ function wrap(text: string, size: number, maxWidth: number, maxLines: number, we
     const kept = lines.slice(0, maxLines);
     let last = kept[maxLines - 1];
     while (last.includes(" ") && measure(`${last}…`, size, weight) > maxWidth) last = last.slice(0, last.lastIndexOf(" "));
-    // No spaces to cut at (Japanese): drop characters instead.
-    while (lang === "ja" && last.length > 1 && measure(`${last}…`, size, weight) > maxWidth) last = last.slice(0, -1);
+    // No spaces to cut at (Chinese, Japanese): drop characters instead.
+    while (cjk() && last.length > 1 && measure(`${last}…`, size, weight) > maxWidth) last = last.slice(0, -1);
     kept[maxLines - 1] = `${last}…`;
     return kept;
 }
 
 /** The language being rendered; a worker renders one language, the parent sets it per poster. */
 let lang: Lang = "ar";
+const cjk = () => lang === "ja" || lang === "zh";
 const rtl = () => t(lang).dir === "rtl";
 /** x for the reading side's start (right in Arabic) and end, `inset` in from the edge. */
 const startX = (inset: number) => (rtl() ? W - inset : inset);
@@ -161,7 +167,7 @@ function posterSvg(title: string, subtitle: string, tag: string): string {
 }
 
 const render = (svg: string, name: string) =>
-    writeFileSync(path.join(outDir(lang), `${name}.png`), new Resvg(svg, { font: fontOptions, fitTo: { mode: "width", value: W } }).render().asPng());
+    writeFileSync(path.join(outDir(lang), `${name}.png`), new Resvg(svg, { font: fontOptions(), fitTo: { mode: "width", value: W } }).render().asPng());
 
 const started = Date.now();
 for (const l of LANGS) {

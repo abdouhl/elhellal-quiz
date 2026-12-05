@@ -15,7 +15,7 @@ export const s = t(lang);
 export const home = `${base(lang)}/`;
 
 /** Loads this language's engine; only that language's questions are downloaded. */
-const ENGINES: Record<Lang, () => Promise<typeof import("./ar")>> = { ar: () => import("./ar"), en: () => import("./en"), es: () => import("./es"), ja: () => import("./ja") };
+const ENGINES: Record<Lang, () => Promise<typeof import("./ar")>> = { ar: () => import("./ar"), en: () => import("./en"), es: () => import("./es"), ja: () => import("./ja"), zh: () => import("./zh") };
 export const loadEngine = () => ENGINES[lang]().then((m) => m.engine);
 
 /**
