@@ -3,6 +3,8 @@ import { CATEGORY_ICONS } from "../game/engine";
 import { engines } from "../game/engines";
 import { base, t } from "../i18n";
 import type { Lang } from "../i18n";
+import { coinStrings } from "../game/coin-strings";
+import { CONTINUE_COST } from "../game/wallet";
 import "../styles/quiz.css";
 
 export interface Props {
@@ -13,6 +15,7 @@ export interface Props {
 
 const { lang, initialId } = Astro.props;
 const s = t(lang);
+const c = coinStrings(lang);
 const initial = initialId ? engines[lang].questionById(initialId) : null;
 ---
 
@@ -21,6 +24,7 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
         <a id="close" class="chip chip-btn chip-icon chip-close" href={`${base(lang)}/`} title={s.toHome} aria-label={s.toHome}>✕</a>
         <span id="streak" class="chip chip-n" title={s.streakTitle}>🔥 …</span>
         <span id="best" class="chip" title={s.bestTitle}>★ …</span>
+        <a id="coins" class="chip chip-coins" href={`${base(lang)}/`} title={c.coins}><i class="coin" aria-hidden="true"></i><b>…</b></a>
         <span id="lives" class="chip chip-lives" hidden></span>
         <span id="tag" class="chip" hidden></span>
         <span class="topbar-end">
@@ -56,11 +60,10 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
         }
     </div>
 
-    <!-- Lifelines, each paid for with a rewarded ad: only shown once Google has one ready. -->
-    <div id="lifelines" class="lifelines" role="group" aria-label={s.lifelines} hidden>
-        <button type="button" class="life" data-life="fifty"><span aria-hidden="true">▶ ½</span> {s.fifty}</button>
-        <button type="button" class="life" data-life="narrow"><span aria-hidden="true">▶ 📅</span> {s.narrowYears}</button>
-        <button type="button" class="life" data-life="skip"><span aria-hidden="true">▶ ⏭</span> {s.skipQ}</button>
+    <!-- Power-ups for coins: the question's own hint and a skip. Short of coins, a rewarded ad pays instead. -->
+    <div id="powers" class="powers" role="group" aria-label={c.hint} hidden>
+        <button type="button" id="p-hint" class="power"><span class="power-ico" aria-hidden="true">💡</span><span class="power-t"><b>{c.hint}</b><small></small></span><span class="price"></span></button>
+        <button type="button" id="p-skip" class="power"><span class="power-ico" aria-hidden="true">⏭</span><span class="power-t"><b>{c.skip}</b></span><span class="price"></span></button>
     </div>
 
     <div class="verdict">
@@ -83,7 +86,10 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
         <p id="o-score" class="result-score"></p>
         <p id="o-label" class="result-verdict"></p>
         <p id="o-best" class="result-streak"></p>
+        <p id="o-coins" class="result-coins" hidden><i class="coin" aria-hidden="true"></i><span></span></p>
         <button type="button" id="o-continue" class="chunky chunky-green" hidden>{s.extraLife}</button>
+        <button type="button" id="o-continue-coins" class="chunky chunky-gold" hidden><i class="coin" aria-hidden="true"></i> {c.continueCoins(CONTINUE_COST)}</button>
+        <button type="button" id="o-double" class="chunky chunky-cyan" hidden><span aria-hidden="true">▶</span> {c.double}</button>
         <button type="button" id="o-again" class="next">{s.playAgain}</button>
         <button type="button" id="o-share" class="brag">{s.shareResult}</button>
         <a class="brag" href={`${base(lang)}/`}>{s.toHome}</a>
@@ -97,7 +103,10 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
     import type { Category, CategoryFilter, Question } from "../game/engine";
     import { adShowing, adsOn, breakDue, interstitial, noteBreak, offerReward, withdrawReward } from "../game/ads";
     import { track } from "../game/track";
-    import { SITE, clearEffect, countAnswer, fetchRates, haptic, home, keepAwake, loadEngine, markMissed, missedIds, num, proudMoment, recordAnswer, renderAnswers, reportQuestion, s, savedPictures, settleYear, shareCard, showClaim, showPicture, store, syncBadge, toast } from "../game/client";
+    import { SITE, clearEffect, countAnswer, fetchRates, haptic, hintFor, home, keepAwake, lang, loadEngine, markMissed, missedIds, num, proudMoment, recordAnswer, renderAnswers, reportQuestion, s, savedPictures, settleYear, shareCard, showClaim, showPicture, store, syncBadge, toast } from "../game/client";
+    import type { Hint } from "../game/client";
+    import { coinStrings } from "../game/coin-strings";
+    import { CONTINUE_COST, HINT_COST, LETTER_COST, LEVEL_BONUS, SKIP_COST, adHintsLeft, add, answered, coins, levelOf, spend, useAdHint } from "../game/wallet";
     import { bestOf, difficulty, rate, rating, recordBest } from "../game/rating";
 
     const { createDeck, questionById, CATEGORIES } = await loadEngine();
@@ -155,7 +164,13 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
         next: $<HTMLAnchorElement>("next"),
         brag: $("brag"),
         revive: $<HTMLButtonElement>("revive"),
-        lifelines: $("lifelines"),
+        coins: $("coins"),
+        powers: $("powers"),
+        pHint: $<HTMLButtonElement>("p-hint"),
+        pSkip: $<HTMLButtonElement>("p-skip"),
+        oCoins: $("o-coins"),
+        oContinueCoins: $<HTMLButtonElement>("o-continue-coins"),
+        oDouble: $<HTMLButtonElement>("o-double"),
         over: $("over"),
         oTitle: $("o-title"),
         oScore: $("o-score"),
@@ -172,10 +187,13 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
     const MILESTONES = new Set([1, 3, 5, 10, 20, 50, 100, 200]);
     let pageAnswers = 0;
 
-    /** Lifelines (rewarded ads): in the endless quiz offered from this streak on, each once per run (a run ends with a wrong answer). */
-    const LIFELINE_MIN = 2;
-    type Life = "fifty" | "narrow" | "skip";
-    const used = new Set<Life>();
+    const c = coinStrings(lang);
+    /** The hint the question on screen offers (null when none), and the coins this page's run has earned. */
+    let hint: Hint | null = null;
+    let runCoins = 0;
+    /** A rewarded ad Google has ready to pay for a hint or skip the coins don't cover, and whether one was asked for. */
+    let adWatch: (() => Promise<boolean>) | null = null;
+    let adAsked = false;
 
     // The endless streak carries across pages, so a visitor arriving from a pin keeps it when they continue.
     // Blitz and survival count their own combo from zero.
@@ -333,75 +351,111 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
         adBreakNext = false;
         finishNext = false;
         replay(el.card, "card-in");
-        offerLifelines(q);
+        hint = hintFor(q, el.opts);
+        adWatch = null;
+        adAsked = false;
+        renderPowers();
     }
 
-    /** The lifelines that make sense for `q` and are still unused (this run in endless, this level in survival). */
-    function lifelinesFor(q: Question): Life[] {
-        const all: Life[] = q.year ? ["narrow", "skip"] : q.options.length >= 4 ? ["fifty", "skip"] : ["skip"];
-        return all.filter((l) => !used.has(l));
+    // Power-ups (as in the app's GameView): the hint button names what this question's hint does and its price;
+    // a skip costs more. Never in blitz, whose clock would make them a bargain.
+    const hintCost = (h: Hint) => (h.kind === "letter" || h.kind === "digit" ? LETTER_COST : HINT_COST);
+
+    function renderCoins(bump = false) {
+        el.coins.querySelector("b")!.textContent = num(coins());
+        if (bump) replay(el.coins, "bump");
     }
 
-    /** Asks for a rewarded ad and, once one is ready, shows the lifelines it would pay for. Never in blitz. */
-    function offerLifelines(q: Question) {
-        el.lifelines.hidden = true;
-        const open = lifelinesFor(q);
-        if (mode === "blitz" || (endless && streak < LIFELINE_MIN) || !open.length || !adsOn()) return;
-        offerReward("lifeline", (watch) => {
-            if (question !== q || locked) return;
-            for (const b of el.lifelines.querySelectorAll<HTMLButtonElement>(".life")) {
-                const life = b.dataset.life as Life;
-                b.hidden = !open.includes(life);
-                b.disabled = false;
-                b.onclick = async () => {
-                    el.lifelines.querySelectorAll<HTMLButtonElement>(".life").forEach((x) => (x.disabled = true));
-                    const earned = await watch();
-                    // An ad just played (or was skipped): no interstitial on top of it this minute.
-                    noteBreak();
-                    if (question !== q || locked) return;
-                    if (!earned) return offerLifelines(q);
-                    used.add(life);
-                    // The ad's time doesn't count against the speed bonus.
-                    askedAt = Date.now();
-                    useLifeline(life, q);
-                };
-            }
-            el.lifelines.hidden = false;
+    function setPrice(b: HTMLButtonElement, cost: number) {
+        const short = coins() < cost;
+        const free = short && !!adWatch && adHintsLeft() > 0;
+        b.classList.toggle("free", free);
+        b.classList.toggle("short", short && !free);
+        const price = b.querySelector(".price")!;
+        if (free) price.textContent = `▶ ${c.free}`;
+        else {
+            const coin = document.createElement("i");
+            coin.className = "coin";
+            price.replaceChildren(coin, num(cost));
+        }
+        b.disabled = false;
+    }
+
+    function renderPowers() {
+        const q = question;
+        const show = !!q && mode !== "blitz" && !locked && !over;
+        el.powers.hidden = !show;
+        if (!show) return;
+        const hintLeft = hint ? hint.left() : 0;
+        el.pHint.hidden = !hint || hintLeft <= 0;
+        if (hint && hintLeft > 0) {
+            setPrice(el.pHint, hintCost(hint));
+            el.pHint.querySelector("small")!.textContent = c.hints[hint.kind];
+        }
+        setPrice(el.pSkip, SKIP_COST);
+        // Short of coins for something on offer: ask Google for a rewarded ad that would pay for it instead.
+        const short = (!el.pHint.hidden && coins() < hintCost(hint!)) || coins() < SKIP_COST;
+        if (short && !adWatch && !adAsked && adHintsLeft() > 0 && adsOn()) {
+            adAsked = true;
+            offerReward("hint", (watch) => {
+                if (question !== q || locked) return;
+                adWatch = watch;
+                renderPowers();
+            });
+        }
+    }
+
+    /** Pays `cost` coins for a power-up, or with the ad on offer when they're short, then applies it. */
+    async function buy(cost: number, what: string, apply: () => void) {
+        const q = question;
+        if (!q || locked || over) return;
+        if (spend(cost)) {
+            track("power_used", { what, paid: "coins", mode });
+            apply();
+            return renderPowers();
+        }
+        if (!adWatch || adHintsLeft() <= 0) return toast(c.notEnough(cost));
+        const watch = adWatch;
+        adWatch = null;
+        el.pHint.disabled = el.pSkip.disabled = true;
+        const earned = await watch();
+        // An ad just played (or was skipped): no interstitial on top of it this minute.
+        noteBreak();
+        if (question !== q || locked) return;
+        // The ad's time doesn't count against the speed bonus.
+        askedAt = Date.now();
+        adAsked = false;
+        if (earned) {
+            useAdHint();
+            track("power_used", { what, paid: "ad", mode });
+            apply();
+        }
+        renderPowers();
+    }
+
+    el.pHint.addEventListener("click", () => {
+        const h = hint;
+        if (!h) return;
+        if (h.left() <= 0) return toast(c.noMoreHints);
+        buy(hintCost(h), h.kind, () => {
+            h.use();
+            haptic(true);
         });
-    }
-
-    function useLifeline(life: Life, q: Question) {
-        track("lifeline_used", { life, mode });
-        if (life === "skip") {
+    });
+    el.pSkip.addEventListener("click", () => {
+        const q = question;
+        if (!q) return;
+        buy(SKIP_COST, "skip", () => {
             // Not scored: the streak stays, and in practice mode the question waits at the end of the round.
             if (reviewing) reviewQueue.push(q.id);
             toast(s.skipped);
-            return nextQuestion();
-        }
-        if (life === "fifty") {
-            const wrong = [...el.opts.querySelectorAll<HTMLButtonElement>(".opt")].filter((b) => Number(b.dataset.i) !== q.answer);
-            wrong.sort(() => Math.random() - 0.5);
-            for (const b of wrong.slice(0, wrong.length - 1)) {
-                b.disabled = true;
-                b.classList.add("gone");
-            }
-        } else if (life === "narrow" && q.year) {
-            // A window a few tolerances wide that holds the answer, at a random offset, inside the picker's range.
-            const { answer, min, max, tolerance } = q.year;
-            const span = Math.max(20, tolerance * 3);
-            let lo = Math.round((answer - Math.random() * span) / 5) * 5;
-            lo = Math.max(min, Math.min(lo, max - span));
-            const range = el.opts.querySelector<HTMLInputElement>(".yp-range");
-            if (range) {
-                range.min = String(lo);
-                range.max = String(lo + span);
-                range.value = String(lo + span / 2);
-                range.dispatchEvent(new Event("input"));
-                el.opts.querySelector(".yp-val")?.classList.add("narrowed");
-            }
-        }
-        offerLifelines(q);
-    }
+            nextQuestion();
+        });
+    });
+    // What a hint can still do changes as the player plays (a pair found, a letter placed).
+    el.opts.addEventListener("click", () => setTimeout(renderPowers));
+    el.opts.addEventListener("hintchange", () => renderPowers());
+    addEventListener("wallet", () => renderCoins(true));
 
     function nextQuestion() {
         clearTimeout(advanceTimer);
@@ -465,7 +519,7 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
         locked = true;
         const q = question;
         clearEffect();
-        el.lifelines.hidden = true;
+        el.powers.hidden = true;
         withdrawReward();
         recordAnswer(q.id, ok);
         countAnswer();
@@ -497,8 +551,6 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
                 score += gain;
                 float(`+${num(gain)}`, true);
                 if (correct % PER_LEVEL === 0) {
-                    // A new level: the lifelines are back.
-                    used.clear();
                     toast(s.levelUp(level()));
                     proudMoment();
                 }
@@ -509,7 +561,6 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
             else deck.retry(q.id);
             lostStreak = streak;
             streak = 0;
-            if (endless) used.clear();
             if (mode === "survival") lives--;
             if (mode === "blitz") {
                 deadline -= BLITZ_PENALTY_MS;
@@ -517,6 +568,14 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
             }
         }
         if (endless) store.set("quiz.streak", String(streak));
+        // Coins and XP, as in the app: a coin for a right answer, 50 more for each player level reached.
+        const before = coins();
+        const reached = answered(ok, streak);
+        runCoins += coins() - before;
+        if (reached) {
+            toast(c.levelReached(levelOf().level, reached * LEVEL_BONUS));
+            proudMoment();
+        }
         renderStats(ok);
 
         el.feedback.textContent = [ok ? s.right : s.wrong, note].filter(Boolean).join(" — ");
@@ -608,7 +667,11 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
         el.oBest.textContent = isRecord ? s.newRecord : s.bestN(bestOf(mode as "blitz" | "survival"));
         if (isRecord) proudMoment();
         el.oContinue.hidden = true;
-        // Survival's one second chance, paid for with a rewarded ad (only shown once Google has one ready).
+        el.oDouble.hidden = true;
+        el.oCoins.hidden = runCoins <= 0;
+        el.oCoins.querySelector("span")!.textContent = c.runCoins(runCoins);
+        // Survival's one second chance: for coins, or for a rewarded ad (only shown once Google has one ready).
+        el.oContinueCoins.hidden = mode !== "survival" || continued || coins() < CONTINUE_COST;
         if (mode === "survival" && !continued && adsOn()) {
             offerReward("continue", (watch) => {
                 if (!over) return;
@@ -619,17 +682,47 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
                     const earned = await watch();
                     noteBreak();
                     if (!earned) return void (el.oContinue.disabled = false);
-                    continued = true;
-                    lives = 1;
-                    over = false;
-                    el.over.hidden = true;
-                    el.play.hidden = false;
-                    nextQuestion();
+                    secondChance();
+                };
+            });
+        } else if (runCoins > 0 && adsOn()) {
+            // The run's coins doubled for a rewarded ad (only shown once Google has one ready).
+            const n = runCoins;
+            offerReward("double-coins", (watch) => {
+                if (!over) return;
+                el.oDouble.hidden = false;
+                el.oDouble.disabled = false;
+                el.oDouble.onclick = async () => {
+                    el.oDouble.disabled = true;
+                    const earned = await watch();
+                    noteBreak();
+                    el.oDouble.hidden = true;
+                    if (!earned) return;
+                    add(n);
+                    el.oCoins.querySelector("span")!.textContent = c.runCoins(n * 2);
+                    toast(c.doubled(n));
+                    track("coins_doubled", { n, mode });
                 };
             });
         }
         el.oAgain.focus();
     }
+
+    /** Survival's one second chance: a life back and the run goes on. */
+    function secondChance() {
+        continued = true;
+        lives = 1;
+        over = false;
+        withdrawReward();
+        el.over.hidden = true;
+        el.play.hidden = false;
+        nextQuestion();
+    }
+    el.oContinueCoins.addEventListener("click", () => {
+        if (!over || continued || !spend(CONTINUE_COST)) return;
+        track("power_used", { what: "continue", paid: "coins", mode });
+        secondChance();
+    });
 
     el.oAgain.addEventListener("click", async () => {
         if (adShowing) return;
@@ -695,6 +788,7 @@ const initial = initialId ? engines[lang].questionById(initialId) : null;
 
     // A pinned question (already rendered server-side with the same seeded options) or a random start.
     syncBadge();
+    renderCoins();
     const startId = el.qText.dataset.id;
     const first = (startId && questionById(startId)) || null;
     if (first) {

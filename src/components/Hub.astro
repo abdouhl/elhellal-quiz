@@ -7,6 +7,8 @@ import { engines } from "../game/engines";
 import { categories } from "../game/seo";
 import { base, t } from "../i18n";
 import type { Lang } from "../i18n";
+import { coinStrings } from "../game/coin-strings";
+import { AD_COINS } from "../game/wallet";
 import "../styles/quiz.css";
 
 export interface Props {
@@ -15,6 +17,7 @@ export interface Props {
 
 const { lang } = Astro.props;
 const s = t(lang);
+const c = coinStrings(lang);
 const play = `${base(lang)}/play/`;
 const cats = categories(lang);
 const types = QUESTION_TYPES.filter((c) => engines[lang].CATEGORIES.includes(c));
@@ -24,6 +27,7 @@ const types = QUESTION_TYPES.filter((c) => engines[lang].CATEGORIES.includes(c))
     <header class="hud">
         <h1 class="brand"><img src="/favicon.svg" alt="" width="34" height="34" />{s.siteName}</h1>
         <span class="hud-end">
+            <span id="h-coins" class="pill pill-coins" title={c.coins}><i class="coin" aria-hidden="true"></i> <b>{s.n(100)}</b></span>
             <a id="h-days" class="pill" href={`${base(lang)}/daily/`} title={s.dailyStreakTitle}>🔥 <b>{s.n(0)}</b></a>
             <span id="h-best" class="pill" title={s.bestTitle}>★ <b>{s.n(0)}</b></span>
         </span>
@@ -47,6 +51,25 @@ const types = QUESTION_TYPES.filter((c) => engines[lang].CATEGORIES.includes(c))
             <div class="gbar"><span id="r-bar"></span></div>
             <p id="r-next" class="rank-next">{s.toNext(100, s.ranks[1])}</p>
         </div>
+    </section>
+
+    <!-- The daily chest and free coins for an ad (HomeView's chest and ShopView's "watch for coins"). -->
+    <section class="wallet">
+        <span id="h-level" class="lvl" title={c.level(1)} style="--p: 0"><b>{s.n(1)}</b></span>
+        <div class="wallet-lvl">
+            <p id="w-level" class="wallet-h">{c.level(1)}</p>
+            <div class="gbar gbar-xp"><span id="w-bar"></span></div>
+            <p id="w-xp" class="wallet-sub">{c.xpTo(100)}</p>
+        </div>
+        <button type="button" id="chest" class="chest" hidden>
+            <span class="chest-ico" aria-hidden="true">🎁</span>
+            <span><b>{c.chest}</b><small>{c.chestOpen}</small></span>
+        </button>
+        <p id="chest-done" class="chest-done" hidden>{c.chestTomorrow}</p>
+        <button type="button" id="free-coins" class="chunky chunky-cyan chunky-sm" hidden>
+            <span aria-hidden="true">▶</span> {c.freeCoins(AD_COINS)} <i class="coin" aria-hidden="true"></i>
+            <small id="free-left"></small>
+        </button>
     </section>
 
     <a class="big-play" href={play}>
@@ -117,10 +140,15 @@ const types = QUESTION_TYPES.filter((c) => engines[lang].CATEGORIES.includes(c))
 
 <script>
     import { DAILY_SIZE, dayKey, dayNumber } from "../game/engine";
-    import { breakBefore, offerReward } from "../game/ads";
+    import { breakBefore, noteBreak, offerReward } from "../game/ads";
     import { track } from "../game/track";
-    import { DAILY_KEY, dailyStatus, home, missedIds, num, restorableDailyStreak, restoreDailyStreak, s, store, syncBadge, toast } from "../game/client";
+    import { DAILY_KEY, dailyStatus, home, missedIds, num, proudMoment, restorableDailyStreak, restoreDailyStreak, s, store, syncBadge, toast } from "../game/client";
     import { RANK_COLORS, RANK_FLOORS, bestOf, rankOf, rating } from "../game/rating";
+    import { lang } from "../game/client";
+    import { coinStrings } from "../game/coin-strings";
+    import { adCoinsLeft, chestReady, coins, levelOf, openChest, rewardAdCoins } from "../game/wallet";
+
+    const c = coinStrings(lang);
 
     const $ = (id: string) => document.getElementById(id)!;
 
@@ -186,6 +214,7 @@ const types = QUESTION_TYPES.filter((c) => engines[lang].CATEGORIES.includes(c))
 
         // A streak broken by one missed day can be won back with a rewarded ad, as on the daily page.
         const lost = restorableDailyStreak();
+        rescuing = !!lost;
         if (lost) {
             offerReward("daily-streak", (watch) => {
                 $("rescue-text").textContent = s.streakLost(lost);
@@ -196,6 +225,8 @@ const types = QUESTION_TYPES.filter((c) => engines[lang].CATEGORIES.includes(c))
                     if (await watch()) {
                         restoreDailyStreak();
                         $("rescue").hidden = true;
+                        rescuing = false;
+                        offerFreeCoins();
                         toast(s.dailyBack(lost));
                         renderDaily();
                     } else go.disabled = false;
@@ -204,7 +235,65 @@ const types = QUESTION_TYPES.filter((c) => engines[lang].CATEGORIES.includes(c))
         }
     }
 
+    /** Google keeps one reward offer at a time: winning back the daily streak comes first. */
+    let rescuing = false;
+
+    function renderWallet() {
+        const { level, into, need } = levelOf();
+        const lvl = $("h-level");
+        lvl.style.setProperty("--p", String(into / need));
+        lvl.querySelector("b")!.textContent = num(level);
+        lvl.title = c.level(level);
+        $("w-level").textContent = c.level(level);
+        $("w-bar").style.width = `${Math.max(3, (into / need) * 100)}%`;
+        $("w-xp").textContent = c.xpTo(need - into);
+        $("h-coins").querySelector("b")!.textContent = num(coins());
+        $("chest").hidden = !chestReady();
+        $("chest-done").hidden = chestReady();
+        $("free-left").textContent = c.freeLeft(adCoinsLeft());
+    }
+
+    $("chest").addEventListener("click", () => {
+        const n = openChest(dailyStatus().streak);
+        if (!n) return;
+        track("chest_opened", { n });
+        toast(c.chestGot(n));
+        proudMoment();
+        renderWallet();
+    });
+
+    /** Coins for a rewarded ad, a few times a day (only shown once Google has one ready). */
+    function offerFreeCoins() {
+        const go = $("free-coins") as HTMLButtonElement;
+        go.hidden = true;
+        if (rescuing || adCoinsLeft() <= 0) return;
+        offerReward("free-coins", (watch) => {
+            go.hidden = false;
+            go.disabled = false;
+            go.onclick = async () => {
+                go.disabled = true;
+                const earned = await watch();
+                noteBreak();
+                if (earned) {
+                    rewardAdCoins();
+                    track("free_coins", {});
+                }
+                renderWallet();
+                offerFreeCoins();
+            };
+        });
+    }
+
+    addEventListener("wallet", () => {
+        renderWallet();
+        const pill = $("h-coins");
+        pill.classList.remove("bump");
+        void pill.offsetWidth;
+        pill.classList.add("bump");
+    });
+
     function render() {
+        renderWallet();
         renderRank();
         renderDaily();
         $("h-best").querySelector("b")!.textContent = num(Number(store.get("quiz.bestStreak")) || 0);
@@ -224,6 +313,7 @@ const types = QUESTION_TYPES.filter((c) => engines[lang].CATEGORIES.includes(c))
     }
 
     render();
+    offerFreeCoins();
     syncBadge();
     // Back from a game (bfcache) or another tab: show what changed.
     addEventListener("pageshow", (e) => e.persisted && render());

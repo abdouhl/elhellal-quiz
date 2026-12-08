@@ -10,6 +10,21 @@ const s = t((document.documentElement.lang || DEFAULT_LANG) as Lang);
 /** Called once an interactive question is answered; `note` adds to the feedback. */
 export type Done = (ok: boolean, note?: string) => void;
 
+/**
+ * A control's own hint, bought with coins (or an ad) from the play page's hint button: `left` says how many more
+ * this question allows (never the whole answer), `use` gives one. `kind` names it for the button's label.
+ */
+export interface Hint {
+    kind: "letter" | "digit" | "order" | "pair" | "card" | "tap" | "word" | "region" | "fifty" | "years";
+    left: () => number;
+    use: () => void;
+}
+/** A control that offers a hint carries it here. */
+export type Hinted = HTMLElement & { hint?: Hint };
+
+/** Hints a question allows out of `n` pieces: about half, at least one when there are two or more. */
+export const hintCap = (n: number) => (n < 2 ? 0 : Math.max(1, Math.floor(n / 2)));
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
     node.className = cls;
@@ -59,13 +74,15 @@ export function showExtra(q: Question) {
  * Once every slot is filled the word is checked; a first wrong spelling gets a second try.
  */
 export function tilesBox({ answer, words, letters }: NonNullable<Question["tiles"]>, onDone: Done): HTMLElement {
-    const box = el("div", "tl");
+    const box: Hinted = el("div", "tl");
     const slotsRow = el("div", "tl-slots");
     const tray = el("div", "tl-tray");
     const giveUp = button("brag tl-skip", s.typedGiveUp);
     box.append(slotsRow, tray, giveUp);
-    /** Which tile fills each slot. */
+    /** Which tile fills each slot; hinted slots are fixed. */
     const filled: (number | null)[] = answer.map(() => null);
+    const fixed = answer.map(() => false);
+    let hints = 0;
     const slots: HTMLButtonElement[] = [];
     let at = 0;
     for (const n of words) {
@@ -74,7 +91,7 @@ export function tilesBox({ answer, words, letters }: NonNullable<Question["tiles
             const slot = button("tl-slot");
             const pos = at;
             slot.addEventListener("click", () => {
-                if (done || filled[pos] === null) return;
+                if (done || filled[pos] === null || fixed[pos]) return;
                 tiles[filled[pos]!].classList.remove("used");
                 filled[pos] = null;
                 paint();
@@ -125,6 +142,30 @@ export function tilesBox({ answer, words, letters }: NonNullable<Question["tiles
         replay(slotsRow, "shake");
     }
     giveUp.addEventListener("click", () => !done && finish(false));
+    // A hint puts the right letter in the first slot that doesn't have it yet, and fixes it there.
+    box.hint = {
+        kind: "letter",
+        left: () => (done ? 0 : Math.min(hintCap(answer.length) - hints, fixed.filter((f) => !f).length - 1)),
+        use() {
+            const i = answer.findIndex((c, k) => !fixed[k] && (filled[k] === null || letters[filled[k]!] !== c));
+            const at = i >= 0 ? i : fixed.indexOf(false);
+            if (done || at < 0) return;
+            // The tile to use: a free one with that letter, else one sitting in a slot that isn't fixed.
+            let k = letters.findIndex((c, j) => c === answer[at] && !filled.includes(j));
+            if (k < 0) k = letters.findIndex((c, j) => c === answer[at] && !fixed[filled.indexOf(j)]);
+            if (k < 0) return;
+            const from = filled.indexOf(k);
+            if (from >= 0) filled[from] = null;
+            if (filled[at] !== null) tiles[filled[at]!].classList.remove("used");
+            filled[at] = k;
+            fixed[at] = true;
+            tiles[k].classList.add("used");
+            slots[at].classList.add("hinted");
+            hints++;
+            paint();
+            if (!filled.includes(null)) check();
+        },
+    };
     return box;
 }
 
@@ -133,7 +174,7 @@ export function tilesBox({ answer, words, letters }: NonNullable<Question["tiles
  * shakes and counts as a mistake. It is right if every pair was found without a mistake.
  */
 export function matchBox({ left, right, solution }: NonNullable<Question["match"]>, onDone: Done): HTMLElement {
-    const box = el("div", "mt");
+    const box: Hinted = el("div", "mt");
     const hint = el("p", "ord-hint", s.matchHint);
     const cols = el("div", "mt-cols");
     const lcol = el("div", "mt-col");
@@ -180,6 +221,22 @@ export function matchBox({ left, right, solution }: NonNullable<Question["match"
     rs.forEach((b, k) => b.addEventListener("click", () => ((pickedR = pickedR === k ? null : k), tryPair())));
     // A wrong pair's shake ends on its own.
     box.addEventListener("animationend", (e) => (e.target as HTMLElement).classList.remove("wrong"));
+    // A hint connects the first pair still open.
+    let hints = 0;
+    box.hint = {
+        kind: "pair",
+        left: () => (matched >= left.length ? 0 : Math.min(hintCap(left.length) - hints, left.length - matched - 1)),
+        use() {
+            const k = ls.findIndex((b) => !b.disabled);
+            if (k < 0) return;
+            hints++;
+            pickedL = k;
+            pickedR = solution[k];
+            tryPair();
+            ls[k].classList.add("hinted");
+            rs[solution[k]].classList.add("hinted");
+        },
+    };
     return box;
 }
 
@@ -190,7 +247,7 @@ export function matchBox({ left, right, solution }: NonNullable<Question["match"
  * got (with the event's year), and the question counts as right only if every card went to its group.
  */
 export function sortBox({ items, bins, solution, labels, images }: NonNullable<Question["sort"]>, onDone: Done): HTMLElement {
-    const box = el("div", "sg");
+    const box: Hinted = el("div", "sg");
     const dots = el("div", "sg-dots");
     dots.setAttribute("aria-hidden", "true");
     const dotEls = items.map(() => dots.appendChild(el("span", "")));
@@ -315,6 +372,8 @@ export function sortBox({ items, bins, solution, labels, images }: NonNullable<Q
         dotEls[k].classList.replace("now", ok ? "hit" : "miss");
         at++;
         busy = false;
+        // The play page's hint button was hidden while the card flew: it can show again.
+        box.dispatchEvent(new Event("hintchange", { bubbles: true }));
         if (at < items.length) return deal();
         stage.dataset.left = "0";
         stage.replaceChildren(el("p", `sg-score ${right === items.length ? "ok" : ""}`, `${s.n(right)}/${s.n(items.length)}`));
@@ -334,13 +393,25 @@ export function sortBox({ items, bins, solution, labels, images }: NonNullable<Q
     }
     document.addEventListener("keydown", onKey);
 
+    // A hint sends the card on top to its group.
+    let hints = 0;
+    box.hint = {
+        kind: "card",
+        left: () => (at >= items.length || busy ? 0 : Math.min(hintCap(items.length) - hints, items.length - at - 1)),
+        use() {
+            if (busy || at >= items.length) return;
+            hints++;
+            place(solution[at]);
+        },
+    };
+
     deal();
     return box;
 }
 
 /** Tap all that apply: toggle the pictures that belong, then "confirm" marks them and names every one. */
 export function tapAllBox({ images, names, solution }: NonNullable<Question["tapall"]>, onDone: Done): HTMLElement {
-    const box = el("div", "ta");
+    const box: Hinted = el("div", "ta");
     const grid = el("div", "ta-grid");
     const go = button("next ta-go", s.confirm);
     go.disabled = true;
@@ -352,6 +423,7 @@ export function tapAllBox({ images, names, solution }: NonNullable<Question["tap
         b.setAttribute("aria-label", s.n(k + 1));
         b.append(img(src));
         b.addEventListener("click", () => {
+            if (b.classList.contains("hinted")) return;
             picked[k] = !picked[k];
             b.classList.toggle("picked", picked[k]);
             b.setAttribute("aria-pressed", String(picked[k]));
@@ -370,6 +442,22 @@ export function tapAllBox({ images, names, solution }: NonNullable<Question["tap
         });
         onDone(wrong === 0, wrong ? s.mistakes(wrong) : "");
     });
+    // A hint picks one picture that belongs, for sure.
+    const belong = solution.filter(Boolean).length;
+    let hints = 0;
+    box.hint = {
+        kind: "tap",
+        left: () => (go.hidden ? 0 : Math.min(hintCap(belong) - hints, solution.filter((y, k) => y && !cells[k].classList.contains("hinted")).length - 1)),
+        use() {
+            const k = solution.findIndex((y, j) => y && !cells[j].classList.contains("hinted"));
+            if (k < 0) return;
+            hints++;
+            picked[k] = true;
+            cells[k].classList.add("picked", "hinted");
+            cells[k].setAttribute("aria-pressed", "true");
+            go.disabled = false;
+        },
+    };
     return box;
 }
 
@@ -378,7 +466,7 @@ export function tapAllBox({ images, names, solution }: NonNullable<Question["tap
  * last); a found word stays coloured and its picture is ticked. "I don't know" shows the rest.
  */
 export function searchBox({ size, grid, words }: NonNullable<Question["search"]>, onDone: Done): HTMLElement {
-    const box = el("div", "ws");
+    const box: Hinted = el("div", "ws");
     const clues = el("div", "ws-clues");
     const board = el("div", "ws-grid");
     board.dir = "ltr";
@@ -465,17 +553,31 @@ export function searchBox({ size, grid, words }: NonNullable<Question["search"]>
         if (start !== null && k >= 0 && k !== start) attempt(start, k);
     });
     giveUp.addEventListener("click", () => !done && finish(false));
+    // A hint finds one word.
+    let hints = 0;
+    box.hint = {
+        kind: "word",
+        left: () => (done ? 0 : Math.min(hintCap(words.length) - hints, words.length - found.size - 1)),
+        use() {
+            const w = words.findIndex((_, k) => !found.has(k));
+            if (done || w < 0) return;
+            hints++;
+            clear();
+            mark(w);
+            for (const c of words[w].cells) cells[c].classList.add("hinted");
+        },
+    };
     return box;
 }
 
 /**
- * A calculator-style number pad: the answer's display with a delete key, a hint (the first digit, once), ENTER,
- * and the digits in two rows. The keyboard's digits, Backspace and Enter work too. A first wrong answer gets a
+ * A calculator-style number pad: the answer's display with a delete key, ENTER, and the digits in two rows;
+ * a hint (from the play page) types the answer's next digit. The keyboard's digits, Backspace and Enter work too. A first wrong answer gets a
  * second try.
  */
 export function numpadBox({ answer }: NonNullable<Question["numpad"]>, onDone: Done): HTMLElement {
     const MAX_DIGITS = 6;
-    const box = el("div", "np");
+    const box: Hinted = el("div", "np");
     box.dir = "ltr";
     const top = el("div", "np-top");
     const screen = el("div", "np-screen");
@@ -483,11 +585,8 @@ export function numpadBox({ answer }: NonNullable<Question["numpad"]>, onDone: D
     const del = button("np-del", "✕");
     del.setAttribute("aria-label", s.numDelete);
     screen.append(value, del);
-    const hint = button("np-hint", "💡");
-    hint.setAttribute("aria-label", s.numHint);
-    hint.title = s.numHint;
     const enter = button("np-enter", s.numEnter);
-    top.append(screen, hint, enter);
+    top.append(screen, enter);
     const keys = el("div", "np-keys");
     const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => {
         const b = button("np-key", s.n(d));
@@ -536,12 +635,18 @@ export function numpadBox({ answer }: NonNullable<Question["numpad"]>, onDone: D
     }
     del.addEventListener("click", back);
     enter.addEventListener("click", submit);
-    hint.addEventListener("click", () => {
-        if (done) return;
-        hint.disabled = true;
-        typed = String(answer)[0];
-        paint();
-    });
+    const digitsOf = String(answer);
+    let hints = 0;
+    box.hint = {
+        kind: "digit",
+        left: () => (done ? 0 : Math.min(hintCap(digitsOf.length + 1) - hints, digitsOf.length - 1 - hints)),
+        use() {
+            if (done) return;
+            hints++;
+            typed = digitsOf.slice(0, hints);
+            paint();
+        },
+    };
     // The keyboard: digits (Western or Arabic-Indic), Backspace and Enter, while this pad is on screen.
     function onKey(e: KeyboardEvent) {
         if (!box.isConnected) return document.removeEventListener("keydown", onKey);
@@ -566,7 +671,7 @@ let paintBoxes = 0;
  * clears them for a second try; one hint paints a region. Once answered, the real flag is shown under it.
  */
 export function paintBox({ h, parts, palette, solution, picture }: NonNullable<Question["paint"]>, onDone: Done): HTMLElement {
-    const box = el("div", "fp");
+    const box: Hinted = el("div", "fp");
     const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("viewBox", `0 0 300 ${h}`);
     svg.setAttribute("class", "fp-flag");
@@ -576,9 +681,8 @@ export function paintBox({ h, parts, palette, solution, picture }: NonNullable<Q
     const pots = el("div", "fp-pots");
     const tip = el("p", "ord-hint", s.paintTip);
     const actions = el("div", "fp-actions");
-    const hint = button("brag fp-hint", `💡 ${s.paintHint}`);
     const go = button("next fp-go", s.confirm);
-    actions.append(hint, go);
+    actions.append(go);
     box.append(svg, pots, tip, actions);
 
     /** Each region's pot, or null while unpainted; hinted regions are locked. */
@@ -674,17 +778,20 @@ export function paintBox({ h, parts, palette, solution, picture }: NonNullable<Q
             });
         }, 700);
     });
-    hint.addEventListener("click", () => {
-        if (done) return;
-        const left = parts.flatMap((_, k) => (painted[k] !== solution[k] ? [k] : []));
-        if (!left.length) return;
-        // The biggest-looking first: the first such region in drawing order is usually the field or a stripe.
-        const k = left[0];
-        painted[k] = solution[k];
-        locked[k] = true;
-        draw(k);
-        shapes[k].classList.add("fp-locked");
-        hint.disabled = true;
-    });
+    // A hint paints a region right and locks it; the first in drawing order is usually the field or a stripe.
+    let hints = 0;
+    box.hint = {
+        kind: "region",
+        left: () => (done ? 0 : Math.min(hintCap(parts.length) - hints, parts.filter((_, k) => painted[k] !== solution[k]).length - 1)),
+        use() {
+            const k = parts.findIndex((_, j) => painted[j] !== solution[j]);
+            if (done || k < 0) return;
+            hints++;
+            painted[k] = solution[k];
+            locked[k] = true;
+            draw(k);
+            shapes[k].classList.add("fp-locked");
+        },
+    };
     return box;
 }

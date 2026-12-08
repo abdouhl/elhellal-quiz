@@ -3,8 +3,8 @@ import { DEFAULT_LANG, base, t } from "../i18n";
 import type { Lang } from "../i18n";
 import { dayKey } from "./engine";
 import type { Question } from "./engine";
-import { matchBox, numpadBox, paintBox, searchBox, showExtra, sortBox, tapAllBox, tilesBox } from "./widgets";
-import type { Done } from "./widgets";
+import { hintCap, matchBox, numpadBox, paintBox, searchBox, showExtra, sortBox, tapAllBox, tilesBox } from "./widgets";
+import type { Done, Hint, Hinted } from "./widgets";
 
 export const SITE = "https://quiz.elhellal.com";
 
@@ -93,7 +93,53 @@ export function showClaim(q: Question) {
     claim.hidden = !q.claim;
 }
 
-export type { Done } from "./widgets";
+export type { Done, Hint } from "./widgets";
+
+/**
+ * The hint the question on screen offers, or null: its control's own (a letter, a pair, a region…), else for
+ * option questions 50:50 (leaves the answer and one wrong option), and for a year a narrower slider. Once each.
+ */
+export function hintFor(q: Question, opts: HTMLElement): Hint | null {
+    const own = (opts.firstElementChild as Hinted | null)?.hint;
+    if (own) return own;
+    let used = false;
+    if (q.year) {
+        const { answer, min, max, tolerance } = q.year;
+        return {
+            kind: "years",
+            left: () => (used || !!opts.querySelector<HTMLInputElement>(".yp-range")?.disabled ? 0 : 1),
+            use() {
+                used = true;
+                // A window a few tolerances wide that holds the answer, at a random offset, inside the picker's range.
+                const span = Math.max(20, tolerance * 3);
+                let lo = Math.round((answer - Math.random() * span) / 5) * 5;
+                lo = Math.max(min, Math.min(lo, max - span));
+                const range = opts.querySelector<HTMLInputElement>(".yp-range");
+                if (!range) return;
+                range.min = String(lo);
+                range.max = String(lo + span);
+                range.value = String(lo + span / 2);
+                range.dispatchEvent(new Event("input"));
+                opts.querySelector(".yp-val")?.classList.add("narrowed");
+            },
+        };
+    }
+    if (q.options.length < 3) return null;
+    const buttons = () => [...opts.querySelectorAll<HTMLButtonElement>(".opt")];
+    return {
+        kind: "fifty",
+        left: () => (used || buttons().some((b) => b.disabled) ? 0 : 1),
+        use() {
+            used = true;
+            const wrong = buttons().filter((b) => Number(b.dataset.i) !== q.answer);
+            wrong.sort(() => Math.random() - 0.5);
+            for (const b of wrong.slice(0, wrong.length - 1)) {
+                b.disabled = true;
+                b.classList.add("gone");
+            }
+        },
+    };
+}
 
 /**
  * Fills `opts` with the question's option buttons; for a guess-the-year question with a year picker that
@@ -187,7 +233,7 @@ function yearPicker({ min, max, tolerance }: NonNullable<Question["year"]>, onYe
  * right order, each marked by whether the player had it there, with its year.
  */
 function orderPicker({ items, solution, labels, hint }: NonNullable<Question["order"]>, onDone: Done): HTMLElement {
-    const box = document.createElement("div");
+    const box: Hinted = document.createElement("div");
     box.className = "ord";
     box.innerHTML = `
         <p class="ord-hint"></p>
@@ -202,6 +248,8 @@ function orderPicker({ items, solution, labels, hint }: NonNullable<Question["or
     const go = box.querySelector<HTMLButtonElement>(".ord-go")!;
     reset.textContent = s.orderReset;
     const picked: number[] = [];
+    /** How many of the first places hints have fixed. */
+    let fixed = 0;
     let done = false;
     const buttons = items.map((text, k) => {
         const b = document.createElement("button");
@@ -212,6 +260,7 @@ function orderPicker({ items, solution, labels, hint }: NonNullable<Question["or
         b.addEventListener("click", () => {
             if (done) return;
             const at = picked.indexOf(k);
+            if (at >= 0 && at < fixed) return;
             if (at >= 0) picked.splice(at);
             else {
                 picked.push(k);
@@ -230,14 +279,27 @@ function orderPicker({ items, solution, labels, hint }: NonNullable<Question["or
             b.setAttribute("aria-pressed", String(at >= 0));
         });
         go.disabled = picked.length !== items.length;
-        reset.disabled = picked.length === 0;
+        reset.disabled = picked.length <= fixed;
         if (!go.disabled) go.focus();
     }
     list.replaceChildren(...buttons);
     reset.addEventListener("click", () => {
-        picked.length = 0;
+        picked.length = fixed;
         paint();
     });
+    // A hint puts the next item in its place (dropping the player's picks from there on) and fixes it.
+    box.hint = {
+        kind: "order",
+        left: () => (done ? 0 : Math.min(hintCap(items.length - 1), items.length - 2) - fixed),
+        use() {
+            if (done) return;
+            picked.length = fixed;
+            picked.push(...solution.slice(fixed, fixed + 1));
+            fixed++;
+            buttons[solution[fixed - 1]].classList.add("hinted");
+            paint();
+        },
+    };
     go.addEventListener("click", () => {
         if (done || picked.length !== items.length) return;
         done = true;
@@ -315,7 +377,7 @@ export function answerMatches(input: string, accepted: string[]): boolean {
  * (or Enter), and "I don't know". Spelling is forgiving: see answerMatches.
  */
 function typedBox({ answer, accepted }: NonNullable<Question["typed"]>, onDone: Done): HTMLElement {
-    const box = document.createElement("div");
+    const box: Hinted = document.createElement("div");
     box.className = "ty";
     box.innerHTML = `
         <div class="ty-slots" role="img"></div>
@@ -364,6 +426,24 @@ function typedBox({ answer, accepted }: NonNullable<Question["typed"]>, onDone: 
         finish(answerMatches(input.value, accepted));
     });
     skip.addEventListener("click", () => !done && finish(false));
+    // A hint types the answer's first letters (one more each time), as the shortest spelling writes them.
+    const chars = [...hint];
+    let shown = 0;
+    box.hint = {
+        kind: "letter",
+        left: () => (done ? 0 : hintCap(total) - shown),
+        use() {
+            if (done) return;
+            shown++;
+            let letters = 0;
+            let end = 0;
+            while (end < chars.length && letters < shown) if (/[\p{L}\p{N}]/u.test(chars[end++])) letters++;
+            input.value = chars.slice(0, end).join("");
+            input.dispatchEvent(new Event("input"));
+            cells.forEach((c, i) => c.classList.toggle("hinted", i < shown));
+            input.focus({ preventScroll: true });
+        },
+    };
     // Keys typed here are the answer, not the page's shortcuts (1–4 to answer, Enter or space to go on).
     input.addEventListener("keydown", (e) => e.stopPropagation());
     requestAnimationFrame(() => input.focus({ preventScroll: true }));

@@ -265,25 +265,142 @@ html:has(.app, .hub) .site-footer a { color: var(--ink-muted); }
 .yp-go { min-width: 200px; }
 .yp-note { margin: 0; font-size: 0.85rem; color: var(--ink-muted); }
 
-/* Lifelines paid for with a rewarded ad: small glass pills under the answers. */
-.lifelines { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; animation: fade-up 0.25s ease both; }
-.lifelines[hidden], .life[hidden] { display: none; }
-.life {
+/* Power-ups (the app's PowerUp buttons): the hint and the skip, each with its price in coins, or "▶ free"
+   when a rewarded ad pays because the coins are short. */
+.powers { display: flex; justify-content: center; gap: 10px; animation: fade-up 0.25s ease both; }
+.power {
+    --face: var(--idle);
+    --base: var(--idle-base);
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 8px 14px;
-    border: 1px solid rgb(255 255 255 / 0.25);
-    border-radius: 999px;
-    background: var(--glass);
+    gap: 10px;
+    flex: 0 1 auto;
+    min-width: 0;
+    min-height: 52px;
+    margin-bottom: 4px;
+    padding: 6px 8px 6px 12px;
+    border: 0;
+    border-radius: 18px;
+    background: linear-gradient(color-mix(in srgb, var(--face), #fff 10%), var(--face));
+    box-shadow: 0 4px 0 var(--base);
     color: #fff;
     cursor: pointer;
     font-family: var(--game-font);
-    font-size: 0.9rem;
-    font-weight: 800;
+    text-align: start;
+    transition: transform 0.12s cubic-bezier(0.3, 1.6, 0.6, 1), box-shadow 0.12s, filter 0.15s;
 }
-.life:hover:not(:disabled) { background: var(--glass-strong); }
-.life:disabled { opacity: 0.5; cursor: default; }
+[dir="rtl"] .power { padding: 6px 12px 6px 8px; }
+.power:hover:not(:disabled) { filter: brightness(1.1); }
+.power:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 var(--base); }
+.power:disabled { opacity: 0.5; }
+.power-ico { font-size: 1.4rem; line-height: 1; }
+.power-t { display: flex; flex-direction: column; line-height: 1.2; }
+.power-t b { font-size: 1rem; font-weight: 900; }
+.power-t small { max-width: 13em; font-size: 0.75rem; font-weight: 700; opacity: 0.8; }
+.power-t small:empty { display: none; }
+.price {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border-radius: 12px;
+    background: rgb(0 0 0 / 0.3);
+    color: var(--gold);
+    font-size: 1rem;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.power.short .price { color: rgb(255 255 255 / 0.55); }
+.power.short { filter: saturate(0.6); }
+.power.free { --face: #2f9fd6; --base: #1f6e94; }
+.power.free .price { background: #fff; color: #1f6e94; animation: due-pulse 2.4s ease-in-out infinite; }
+
+/* A gold coin (CoinIcon): the crescent on a gold disc. */
+.coin {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1.1em;
+    height: 1.1em;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ffe066, #f2a619);
+    box-shadow: inset 0 0 0 0.1em #cc800d;
+    font-style: normal;
+    vertical-align: -0.15em;
+}
+.coin::before { content: "☾"; color: #bf7305; font-size: 0.62em; font-weight: 900; line-height: 1; }
+.chip-coins { display: inline-flex; align-items: center; gap: 6px; color: var(--gold); text-decoration: none; font-variant-numeric: tabular-nums; }
+.chip-coins.bump, .pill-coins.bump { animation: pop 0.35s ease; }
+.pill-coins { color: var(--gold); }
+
+/* The player's level (LevelBadge): a purple disc with a gold ring of progress to the next level. */
+.lvl {
+    --p: 0;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background:
+        radial-gradient(closest-side, var(--purple) 78%, transparent 80% 100%),
+        conic-gradient(var(--gold) calc(var(--p) * 360deg), rgb(255 255 255 / 0.2) 0);
+    color: #fff;
+    font-family: var(--game-font);
+    font-size: 1.05rem;
+    font-weight: 900;
+}
+.wallet {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    padding: 14px 16px;
+    border-radius: 24px;
+    background: rgb(0 0 0 / 0.25);
+}
+.wallet-lvl { flex: 1 1 180px; min-width: 0; }
+.wallet-lvl p { margin: 0; }
+.wallet-h { font-size: 1rem; font-weight: 900; }
+.wallet-sub { margin-top: 6px !important; font-size: 0.8rem; font-weight: 700; opacity: 0.75; }
+.gbar-xp { margin-top: 6px; }
+.gbar-xp > span { background: linear-gradient(90deg, var(--gold), #ffe066); }
+/* The daily chest: a gold chunky button that wobbles until opened. */
+.chest {
+    --face: var(--gold);
+    --base: var(--gold-base);
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 18px;
+    background: linear-gradient(color-mix(in srgb, var(--face), #fff 12%), var(--face));
+    box-shadow: 0 6px 0 var(--base);
+    color: #5a3300;
+    cursor: pointer;
+    font-family: var(--game-font);
+    text-align: start;
+    transition: transform 0.12s cubic-bezier(0.3, 1.6, 0.6, 1), box-shadow 0.12s;
+}
+.chest:active { transform: translateY(6px); box-shadow: 0 0 0 var(--base); }
+.chest > span:last-child { display: flex; flex-direction: column; line-height: 1.2; }
+.chest b { font-size: 1rem; font-weight: 900; }
+.chest small { font-size: 0.8rem; font-weight: 800; opacity: 0.8; }
+.chest-ico { font-size: 1.8rem; line-height: 1; animation: wobble 2.4s ease-in-out infinite; }
+@keyframes wobble { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-12deg); } 90% { transform: rotate(10deg); } 95% { transform: rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .chest-ico, .power.free .price { animation: none; } }
+.chest-done { margin: 0; font-size: 0.85rem; font-weight: 700; opacity: 0.7; }
+#free-coins small { font-size: 0.75rem; font-weight: 700; opacity: 0.75; }
+.chunky-gold { --face: var(--gold); --base: var(--gold-base); --ink-on: #5a3300; }
+.result-coins { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--gold); font-size: 1.1rem; font-weight: 900; }
+
+/* Pieces a hint gave away: outlined in gold. */
+.hinted { outline: 3px solid var(--gold); outline-offset: 2px; }
+.ty-slots i.hinted { outline: none; border-color: #fff; background: rgb(255 199 61 / 0.35); }
+
 /* answers taken away by 50:50 */
 .opt.gone { visibility: hidden; }
 .yp-val.narrowed:not(.right, .wrong) { color: var(--gold); }
