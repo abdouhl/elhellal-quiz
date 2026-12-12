@@ -10,6 +10,7 @@ import enJson from "../data/en.json";
 import esJson from "../data/es.json";
 import jaJson from "../data/ja.json";
 import zhJson from "../data/zh.json";
+import frJson from "../data/fr.json";
 import type { Lang } from "../i18n";
 import { dayKey } from "./engine";
 import { FLAG_ART, NEAR, PAINTS } from "./flagpaint";
@@ -24,7 +25,7 @@ const bank = bankJson as BankRow[];
 const pics = picturesJson as Pic[];
 const { events, metrics } = numbersJson as Pick<Content, "events" | "metrics">;
 const { authors, books } = generatedJson as { authors: string[]; books: [string, number][] };
-const translations: Partial<Record<Lang, Translation>> = { en: enJson as Translation, es: esJson as Translation, ja: jaJson as Translation, zh: zhJson as Translation };
+const translations: Partial<Record<Lang, Translation>> = { en: enJson as Translation, es: esJson as Translation, ja: jaJson as Translation, zh: zhJson as Translation, fr: frJson as Translation };
 
 /** One language's raw data: the Arabic files, or the translation laid over them index by index. */
 function content(lang: Lang) {

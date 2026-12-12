@@ -15,7 +15,7 @@ export const s = t(lang);
 export const home = `${base(lang)}/`;
 
 /** Loads this language's engine; only that language's questions are downloaded. */
-const ENGINES: Record<Lang, () => Promise<typeof import("./ar")>> = { ar: () => import("./ar"), en: () => import("./en"), es: () => import("./es"), ja: () => import("./ja"), zh: () => import("./zh") };
+const ENGINES: Record<Lang, () => Promise<typeof import("./ar")>> = { ar: () => import("./ar"), en: () => import("./en"), es: () => import("./es"), ja: () => import("./ja"), zh: () => import("./zh"), fr: () => import("./fr") };
 export const loadEngine = () => ENGINES[lang]().then((m) => m.engine);
 
 /**
@@ -342,7 +342,7 @@ export function normalizeAnswer(text: string): string {
         .map((w) => (w.length > 3 && w.startsWith("ال") ? w.slice(2) : w))
         .join("");
 }
-const ARTICLES = new Set(["the", "a", "an", "el", "la", "los", "las", "of", "de", "del"]);
+const ARTICLES = new Set(["the", "a", "an", "el", "la", "los", "las", "of", "de", "del", "le", "les", "l", "un", "une", "des", "du", "d"]);
 
 /** Edit distance, stopping early once it passes `max`. */
 function distance(a: string, b: string, max: number): number {

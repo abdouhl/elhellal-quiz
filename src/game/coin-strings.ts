@@ -178,5 +178,39 @@ const zh: CoinStrings = {
     doubled: (n) => `翻倍！+${n} 金币`,
 };
 
-const STRINGS: Record<Lang, CoinStrings> = { ar, en, es, ja, zh };
+const fr: CoinStrings = {
+    coins: "Pièces",
+    hint: "Indice",
+    skip: "Passer",
+    free: "Gratuit",
+    hints: {
+        fifty: "Retirer 2 mauvaises réponses",
+        years: "Resserrer les années",
+        letter: "Révéler une lettre",
+        digit: "Révéler un chiffre",
+        order: "Placer l'élément suivant",
+        pair: "Relier une paire",
+        card: "Classer cette carte",
+        tap: "Montrer une bonne image",
+        word: "Trouver un mot",
+        region: "Colorier une zone",
+    },
+    notEnough: (n) => `Il vous faut ${n} pièces. Gagnez-les avec de bonnes réponses ou grâce au coffre du jour.`,
+    noMoreHints: "Plus d'indices pour cette question",
+    level: (n) => `Niveau ${n}`,
+    xpTo: (n) => `${n} XP avant le niveau suivant`,
+    levelReached: (n, c) => `Niveau ${n} ! +${c} pièces 🎉`,
+    chest: "Coffre du jour",
+    chestOpen: "Ouvrir le coffre",
+    chestGot: (n) => `+${n} pièces`,
+    chestTomorrow: "Revenez demain pour un nouveau coffre",
+    double: "Regarder une pub : ×2",
+    freeCoins: (n) => `Regarder une pub : +${n}`,
+    freeLeft: (n) => `Encore ${n} aujourd'hui`,
+    continueCoins: (n) => `Vie supplémentaire pour ${n} ❤️`,
+    runCoins: (n) => `+${n} pièces pendant cette partie`,
+    doubled: (n) => `Doublé ! +${n} pièces`,
+};
+
+const STRINGS: Record<Lang, CoinStrings> = { ar, en, es, ja, zh, fr };
 export const coinStrings = (lang: Lang) => STRINGS[lang];
