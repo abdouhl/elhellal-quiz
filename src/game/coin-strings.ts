@@ -212,5 +212,39 @@ const fr: CoinStrings = {
     doubled: (n) => `Doublé ! +${n} pièces`,
 };
 
-const STRINGS: Record<Lang, CoinStrings> = { ar, en, es, ja, zh, fr };
+const de: CoinStrings = {
+    coins: "Münzen",
+    hint: "Tipp",
+    skip: "Über\u00adspringen", // a soft hyphen: the button is narrow
+    free: "Gratis",
+    hints: {
+        fifty: "2 falsche Antworten entfernen",
+        years: "Jahre eingrenzen",
+        letter: "Einen Buchstaben aufdecken",
+        digit: "Eine Ziffer aufdecken",
+        order: "Das nächste Element setzen",
+        pair: "Ein Paar verbinden",
+        card: "Diese Karte einsortieren",
+        tap: "Ein richtiges Bild zeigen",
+        word: "Ein Wort finden",
+        region: "Einen Teil ausmalen",
+    },
+    notEnough: (n) => `Du brauchst ${n} Münzen. Verdiene sie mit richtigen Antworten oder der Tagestruhe.`,
+    noMoreHints: "Keine Tipps mehr für diese Frage",
+    level: (n) => `Level ${n}`,
+    xpTo: (n) => `${n} XP bis zum nächsten Level`,
+    levelReached: (n, c) => `Level ${n}! +${c} Münzen 🎉`,
+    chest: "Tagestruhe",
+    chestOpen: "Truhe öffnen",
+    chestGot: (n) => `+${n} Münzen`,
+    chestTomorrow: "Morgen wartet eine neue Truhe auf dich",
+    double: "Werbung ansehen: ×2",
+    freeCoins: (n) => `Werbung ansehen: +${n}`,
+    freeLeft: (n) => `Heute noch ${n}`,
+    continueCoins: (n) => `Extraleben für ${n} ❤️`,
+    runCoins: (n) => `+${n} Münzen in dieser Runde`,
+    doubled: (n) => `Verdoppelt! +${n} Münzen`,
+};
+
+const STRINGS: Record<Lang, CoinStrings> = { ar, en, es, ja, zh, fr, de };
 export const coinStrings = (lang: Lang) => STRINGS[lang];

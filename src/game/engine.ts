@@ -364,6 +364,8 @@ const DAILY_V9 = "2026-11-19";
 const DAILY_V10 = "2026-11-21";
 /** From this day on the daily sets (every language) also draw from the bank rows added after BANK_V8. */
 const DAILY_V11 = "2026-12-13";
+/** From this day on the daily sets (every language) also draw from the bank rows added after BANK_V9. */
+const DAILY_V12 = "2026-12-15";
 /** Bank rows at or past this index were added after DAILY_V2 went live; Arabic dailies before DAILY_V3 leave them out. */
 const BANK_V1 = 701;
 /** Bank rows at or past this index were added on 2026-10-01; dailies before DAILY_V5 leave them out. */
@@ -380,6 +382,8 @@ const BANK_V6 = 2559;
 const BANK_V7 = 2759;
 /** Bank rows at or past this index were added on 2026-12-12 (b2779–b2978); dailies before DAILY_V11 leave them out. */
 const BANK_V8 = 2779;
+/** Bank rows at or past this index were added on 2026-12-14 (two batches, b2979–b3198); dailies before DAILY_V12 leave them out. */
+const BANK_V9 = 2979;
 export const DAILY_SIZE = 10;
 
 /** `YYYY-MM-DD` for the player's local calendar day. */
@@ -442,9 +446,9 @@ export function createEngine(content: Content, s: Strings) {
         const row = bank[i];
         return !!row && TYPED_FROM.has(row[0]) && !s.listQuestion.test(row[1]);
     };
-    bank.forEach((row, i) => spellable(i) && wordLetters(row![2], 3, 10, 2) && add("tiles", { kind: "tiles", i, pic: false }));
-    pics.forEach((p, i) => (p.k === "flag" || p.k === "place") && wordLetters(p.a, 3, 10, 2) && add("tiles", { kind: "tiles", i, pic: true }));
-    bank.forEach((row, i) => spellable(i) && wordLetters(row![2], 4, 10, 1) && add("missing", { kind: "missing", i }));
+    bank.forEach((row, i) => spellable(i) && wordLetters(row![2], 3, 10, 2, s.alphabet) && add("tiles", { kind: "tiles", i, pic: false }));
+    pics.forEach((p, i) => (p.k === "flag" || p.k === "place") && wordLetters(p.a, 3, 10, 2, s.alphabet) && add("tiles", { kind: "tiles", i, pic: true }));
+    bank.forEach((row, i) => spellable(i) && wordLetters(row![2], 4, 10, 1, s.alphabet) && add("missing", { kind: "missing", i }));
 
     const flagGroups = groupBy(pics, (p) => (p.k === "flag" ? p.g : null), 3);
     const faceGroups = groupBy(pics, (p) => (p.k === "face" ? p.g : null), 3);
@@ -570,7 +574,7 @@ export function createEngine(content: Content, s: Strings) {
     for (let i = 0; i < MATH_COUNT; i++) add("math", { kind: "math", i });
 
     // Country names of one word that fit the grid.
-    const searchable = flags.filter((i) => wordLetters(pics[i].a, 4, SEARCH_SIZE, 1));
+    const searchable = flags.filter((i) => wordLetters(pics[i].a, 4, SEARCH_SIZE, 1, s.alphabet));
     if (searchable.length >= 8) for (let i = 0; i < SEARCH_SETS; i++) add("search", { kind: "search", i });
 
     // The flags drawn as regions to colour in.
@@ -669,7 +673,7 @@ export function createEngine(content: Content, s: Strings) {
             case "tiles": {
                 const p = pics[src.i];
                 const [text, word] = src.pic ? [s.picPrompts[p.k as PicKind], p.a] : [bank[src.i]![1], bank[src.i]![2]];
-                const words = wordLetters(word, 3, 10, 2)!;
+                const words = wordLetters(word, 3, 10, 2, s.alphabet)!;
                 const answer = words.flat();
                 const decoys = randomLetters(s.alphabet, Math.min(6, Math.max(2, 12 - answer.length)), rand);
                 const q: Question = { ...base, text, tiles: { answer, words: words.map((w) => w.length), letters: shuffle([...answer, ...decoys], rand) }, reveal: s.answerIs(word) };
@@ -677,7 +681,7 @@ export function createEngine(content: Content, s: Strings) {
             }
             case "missing": {
                 const [, text, word] = bank[src.i]!;
-                const ls = wordLetters(word, 4, 10, 1)![0];
+                const ls = wordLetters(word, 4, 10, 1, s.alphabet)![0];
                 const at = shuffle(ls.map((_, k) => k), rand)
                     .slice(0, ls.length >= 6 ? 2 : 1)
                     .sort((a, b) => a - b);
@@ -764,7 +768,7 @@ export function createEngine(content: Content, s: Strings) {
                     // Four words nearly always fit; settle for three if a draw keeps failing.
                     const chosen = pick(searchable, tries < 100 ? 4 : 3, [], r);
                     if (!distinct(chosen)) continue;
-                    const grid = wordSearch(chosen.map((i) => letters(pics[i].a)), SEARCH_SIZE, s.dir === "rtl", s.alphabet, r);
+                    const grid = wordSearch(chosen.map((i) => letters(pics[i].a, s.alphabet)), SEARCH_SIZE, s.dir === "rtl", s.alphabet, r);
                     if (grid) {
                         const words = chosen.map((i, k) => ({ name: pics[i].a, image: picUrl(i), cells: grid.cells[k] }));
                         return { ...base, text: s.searchPrompt, search: { size: SEARCH_SIZE, grid: grid.grid, words } };
@@ -917,6 +921,7 @@ export function createEngine(content: Content, s: Strings) {
             else if (key < DAILY_V9) all = all.filter(([qid]) => bankIndex(qid) < BANK_V6);
             else if (key < DAILY_V10) all = all.filter(([qid]) => bankIndex(qid) < BANK_V7);
             else if (key < DAILY_V11) all = all.filter(([qid]) => bankIndex(qid) < BANK_V8);
+            else if (key < DAILY_V12) all = all.filter(([qid]) => bankIndex(qid) < BANK_V9);
         } else {
             all = allQuestionIds();
             if (key < DAILY_V5) all = all.filter(([qid]) => bankIndex(qid) < BANK_V2);
@@ -926,6 +931,7 @@ export function createEngine(content: Content, s: Strings) {
             else if (key < DAILY_V9) all = all.filter(([qid]) => bankIndex(qid) < BANK_V6);
             else if (key < DAILY_V10) all = all.filter(([qid]) => bankIndex(qid) < BANK_V7);
             else if (key < DAILY_V11) all = all.filter(([qid]) => bankIndex(qid) < BANK_V8);
+            else if (key < DAILY_V12) all = all.filter(([qid]) => bankIndex(qid) < BANK_V9);
             seed = `daily:${content.lang}:${key}`;
         }
         const perCategory = new Map<Category, number>();

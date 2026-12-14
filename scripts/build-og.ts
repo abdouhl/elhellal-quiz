@@ -32,6 +32,10 @@ const OG = {
         home: ["Un quiz sans fin", "Géographie, sciences, histoire, livres, drapeaux, personnalités et monuments. Jusqu'où irez-vous ?", "Culture générale"],
         daily: ["Défi du jour", "10 nouvelles questions chaque jour, les mêmes pour tous. Battrez-vous vos amis ?", "Chaque jour"],
     },
+    de: {
+        home: ["Ein Quiz ohne Ende", "Geografie, Wissenschaft, Geschichte, Bücher, Flaggen, berühmte Gesichter und Sehenswürdigkeiten. Wie weit kommst du?", "Allgemeinwissen"],
+        daily: ["Tagesquiz", "Jeden Tag 10 neue Fragen, für alle dieselben. Schlägst du deine Freunde?", "Jeden Tag"],
+    },
     zh: {
         home: ["永无止境的问答", "地理、科学、历史、书籍、国旗、名人和名胜。你能走多远？", "知识问答"],
         daily: ["每日挑战", "每天10道新题，所有人题目相同。你能赢过朋友吗？", "每天"],

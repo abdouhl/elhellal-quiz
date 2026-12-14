@@ -6,6 +6,7 @@ import { engine as es } from "./es";
 import { engine as ja } from "./ja";
 import { engine as zh } from "./zh";
 import { engine as fr } from "./fr";
+import { engine as de } from "./de";
 import type { Engine } from "./engine";
 
-export const engines: Record<Lang, Engine> = { ar, en, es, ja, zh, fr };
+export const engines: Record<Lang, Engine> = { ar, en, es, ja, zh, fr, de };

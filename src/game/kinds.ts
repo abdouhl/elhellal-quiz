@@ -8,19 +8,24 @@ const ARABIC_MARKS = /[ً-ٰٟـ]/g;
 
 /**
  * The letters of one word as tiles show them: Arabic as written (hamza forms kept, vowel marks dropped),
- * Latin uppercased without accents (except Ñ), Japanese kana as written (ガ is not カ).
+ * Latin uppercased without accents (except Ñ and the accented letters of `alphabet`: German Ä, Ö, Ü), ß as SS,
+ * Japanese kana as written (ガ is not カ).
  */
-export function letters(word: string): string[] {
+export function letters(word: string, alphabet = ""): string[] {
     return [...word.normalize("NFC").replace(ARABIC_MARKS, "")]
-        .map((c) => (/[؀-ۿ\u3040-\u30ff]/.test(c) ? c : /ñ/i.test(c) ? "Ñ" : c.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase()))
+        .flatMap((c) => {
+            if (/[؀-ۿ\u3040-\u30ff]/.test(c)) return c;
+            const upper = c.toUpperCase();
+            return upper === "Ñ" || alphabet.includes(upper) ? upper : [...c.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase()];
+        })
         .filter((c) => /\p{L}/u.test(c));
 }
 
 /** The answer's words as letters, or null when it has anything but letters and spaces (digits, brackets…) or kanji, which tiles can't spell. */
-export function wordLetters(answer: string, minLetters: number, maxLetters: number, maxWords: number): string[][] | null {
+export function wordLetters(answer: string, minLetters: number, maxLetters: number, maxWords: number, alphabet = ""): string[][] | null {
     const text = answer.trim();
     if (!/^[\p{L}\p{M}\s]+$/u.test(text) || /\p{Script=Han}/u.test(text)) return null;
-    const words = text.split(/\s+/).map(letters);
+    const words = text.split(/\s+/).map((w) => letters(w, alphabet));
     const n = words.reduce((a, w) => a + w.length, 0);
     return words.length <= maxWords && n >= minLetters && n <= maxLetters && words.every((w) => w.length > 0) ? words : null;
 }
