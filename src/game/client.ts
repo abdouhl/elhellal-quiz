@@ -15,7 +15,7 @@ export const s = t(lang);
 export const home = `${base(lang)}/`;
 
 /** Loads this language's engine; only that language's questions are downloaded. */
-const ENGINES: Record<Lang, () => Promise<typeof import("./ar")>> = { ar: () => import("./ar"), en: () => import("./en"), es: () => import("./es"), ja: () => import("./ja"), zh: () => import("./zh"), fr: () => import("./fr"), de: () => import("./de") };
+const ENGINES: Record<Lang, () => Promise<typeof import("./ar")>> = { ar: () => import("./ar"), en: () => import("./en"), es: () => import("./es"), ja: () => import("./ja"), zh: () => import("./zh"), fr: () => import("./fr"), de: () => import("./de"), pt: () => import("./pt"), ko: () => import("./ko"), it: () => import("./it") };
 export const loadEngine = () => ENGINES[lang]().then((m) => m.engine);
 
 /**
@@ -342,7 +342,7 @@ export function normalizeAnswer(text: string): string {
         .map((w) => (w.length > 3 && w.startsWith("ال") ? w.slice(2) : w))
         .join("");
 }
-const ARTICLES = new Set(["the", "a", "an", "el", "la", "los", "las", "of", "de", "del", "le", "les", "l", "un", "une", "des", "du", "d", "der", "die", "das", "den", "dem", "ein", "eine"]);
+const ARTICLES = new Set(["the", "a", "an", "el", "la", "los", "las", "of", "de", "del", "le", "les", "l", "un", "une", "des", "du", "d", "der", "die", "das", "den", "dem", "ein", "eine", "o", "os", "as", "um", "uma", "do", "da", "dos", "il", "lo", "gli", "i", "uno", "una", "di", "della"]);
 
 /** Edit distance, stopping early once it passes `max`. */
 function distance(a: string, b: string, max: number): number {
@@ -394,7 +394,7 @@ function typedBox({ answer, accepted }: NonNullable<Question["typed"]>, onDone: 
     skip.textContent = s.typedGiveUp;
     // The hint counts the letters of the shortest accepted spelling (without "river", parentheses…).
     const hint = accepted.reduce((a, b) => (b.length < a.length ? b : a), answer);
-    const words = hint.split(/\s+/).map((w) => [...w.normalize("NFKD").replace(/\p{M}/gu, "")].filter((c) => /[\p{L}\p{N}]/u.test(c)).length).filter(Boolean);
+    const words = hint.split(/\s+/).map((w) => [...w.normalize("NFKD").replace(/\p{M}/gu, "").normalize("NFC")].filter((c) => /[\p{L}\p{N}]/u.test(c)).length).filter(Boolean);
     const total = words.reduce((a, b) => a + b, 0);
     slots.setAttribute("aria-label", `${s.typedLetters}: ${s.n(total)}`);
     slots.replaceChildren(

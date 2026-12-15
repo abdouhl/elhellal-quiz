@@ -9,12 +9,12 @@ const ARABIC_MARKS = /[ً-ٰٟـ]/g;
 /**
  * The letters of one word as tiles show them: Arabic as written (hamza forms kept, vowel marks dropped),
  * Latin uppercased without accents (except Ñ and the accented letters of `alphabet`: German Ä, Ö, Ü), ß as SS,
- * Japanese kana as written (ガ is not カ).
+ * Japanese kana and Korean syllables as written (ガ is not カ, 한 is not ㅎㅏㄴ).
  */
 export function letters(word: string, alphabet = ""): string[] {
     return [...word.normalize("NFC").replace(ARABIC_MARKS, "")]
         .flatMap((c) => {
-            if (/[؀-ۿ\u3040-\u30ff]/.test(c)) return c;
+            if (/[؀-ۿ\u3040-\u30ff\uac00-\ud7a3]/.test(c)) return c;
             const upper = c.toUpperCase();
             return upper === "Ñ" || alphabet.includes(upper) ? upper : [...c.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase()];
         })

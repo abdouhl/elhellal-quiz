@@ -44,6 +44,18 @@ const OG = {
         home: ["終わらないクイズ", "地理、科学、歴史、本、国旗、有名人、名所。どこまで続けられる？", "雑学クイズ"],
         daily: ["デイリーチャレンジ", "毎日10問の新しい問題、全員に同じ問題。友だちに勝てるかな？", "毎日"],
     },
+    pt: {
+        home: ["Um quiz sem fim", "Geografia, ciências, história, livros, bandeiras, rostos famosos e pontos turísticos. Até onde você vai?", "Conhecimentos gerais"],
+        daily: ["Desafio do dia", "10 perguntas novas todo dia, as mesmas para todos. Você vence seus amigos?", "Todo dia"],
+    },
+    ko: {
+        home: ["끝없는 퀴즈", "지리, 과학, 역사, 책, 국기, 유명인, 명소. 어디까지 갈 수 있을까요?", "상식"],
+        daily: ["오늘의 도전", "매일 새로운 10문제, 모두에게 같은 문제. 친구를 이길 수 있을까요?", "매일"],
+    },
+    it: {
+        home: ["Un quiz senza fine", "Geografia, scienze, storia, libri, bandiere, volti famosi e luoghi celebri. Fin dove arrivi?", "Cultura generale"],
+        daily: ["Sfida del giorno", "10 domande nuove ogni giorno, uguali per tutti. Batti i tuoi amici?", "Ogni giorno"],
+    },
 } as const satisfies Record<Lang, unknown>;
 
 // The site's ROM font has no Arabic glyphs (browsers fall back to a system font), so images use IBM Plex Sans Arabic.
