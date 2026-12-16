@@ -10,6 +10,8 @@ import { engine as de } from "./de";
 import { engine as pt } from "./pt";
 import { engine as ko } from "./ko";
 import { engine as it } from "./it";
+import { engine as ru } from "./ru";
+import { engine as tr } from "./tr";
 import type { Engine } from "./engine";
 
-export const engines: Record<Lang, Engine> = { ar, en, es, ja, zh, fr, de, pt, ko, it };
+export const engines: Record<Lang, Engine> = { ar, en, es, ja, zh, fr, de, pt, ko, it, ru, tr };

@@ -303,8 +303,10 @@ const SPLASH: [number, number, number][] = [
                 pt: "br pt ao mz cv gw st tl".split(" "),
                 ko: "kr kp".split(" "),
                 it: "it sm va".split(" "),
+                ru: "ru by kz kg".split(" "),
+                tr: "tr".split(" "),
             };
-            const ORDER = ["ar", "es", "ja", "zh", "fr", "de", "pt", "ko", "it"];
+            const ORDER = ["ar", "es", "ja", "zh", "fr", "de", "pt", "ko", "it", "ru", "tr"];
             const browser = (code) => (navigator.languages || [navigator.language]).some((l) => new RegExp(`^${code}\\b`, "i").test(l));
             fetch("/api/geo")
                 .then((r) => (r.ok ? r.json() : {}))

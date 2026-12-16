@@ -56,6 +56,14 @@ const OG = {
         home: ["Un quiz senza fine", "Geografia, scienze, storia, libri, bandiere, volti famosi e luoghi celebri. Fin dove arrivi?", "Cultura generale"],
         daily: ["Sfida del giorno", "10 domande nuove ogni giorno, uguali per tutti. Batti i tuoi amici?", "Ogni giorno"],
     },
+    ru: {
+        home: ["Бесконечная викторина", "География, наука, история, книги, флаги, знаменитости и достопримечательности. Как далеко вы зайдёте?", "Эрудиция"],
+        daily: ["Вызов дня", "10 новых вопросов каждый день, одни для всех. Обыграете друзей?", "Каждый день"],
+    },
+    tr: {
+        home: ["Bitmeyen bilgi yarışması", "Coğrafya, bilim, tarih, kitaplar, bayraklar, ünlü yüzler ve ünlü yerler. Ne kadar ileri gidebilirsin?", "Genel kültür"],
+        daily: ["Günün meydan okuması", "Her gün herkes için aynı 10 yeni soru. Arkadaşlarını geçebilir misin?", "Her gün"],
+    },
 } as const satisfies Record<Lang, unknown>;
 
 // The site's ROM font has no Arabic glyphs (browsers fall back to a system font), so images use IBM Plex Sans Arabic.

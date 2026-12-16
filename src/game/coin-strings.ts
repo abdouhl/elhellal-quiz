@@ -348,5 +348,74 @@ const it: CoinStrings = {
     doubled: (n) => `Raddoppiate! +${n} monete`,
 };
 
-const STRINGS: Record<Lang, CoinStrings> = { ar, en, es, ja, zh, fr, de, pt, ko, it };
+const ruPlural = (n: number, one: string, few: string, many: string) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+const ru: CoinStrings = {
+    coins: "Монеты",
+    hint: "Подсказка",
+    skip: "Пропустить",
+    free: "Бесплатно",
+    hints: {
+        fifty: "Убрать 2 неверных ответа",
+        years: "Сузить диапазон лет",
+        letter: "Открыть букву",
+        digit: "Открыть цифру",
+        order: "Поставить следующий элемент",
+        pair: "Составить одну пару",
+        card: "Разложить эту карточку",
+        tap: "Показать одну верную картинку",
+        word: "Найти одно слово",
+        region: "Раскрасить одну часть",
+    },
+    notEnough: (n) => `Нужно ${n} ${ruPlural(n, "монета", "монеты", "монет")}. Зарабатывайте их верными ответами или в сундуке дня.`,
+    noMoreHints: "Для этого вопроса подсказок больше нет",
+    level: (n) => `Уровень ${n}`,
+    xpTo: (n) => `${n} XP до следующего уровня`,
+    levelReached: (n, c) => `Уровень ${n}! +${c} ${ruPlural(c, "монета", "монеты", "монет")} 🎉`,
+    chest: "Сундук дня",
+    chestOpen: "Открыть сундук",
+    chestGot: (n) => `+${n} ${ruPlural(n, "монета", "монеты", "монет")}`,
+    chestTomorrow: "Завтра вас ждёт новый сундук",
+    double: "Посмотреть рекламу: ×2",
+    freeCoins: (n) => `Посмотреть рекламу: +${n}`,
+    freeLeft: (n) => `Сегодня осталось: ${n}`,
+    continueCoins: (n) => `Ещё одна жизнь за ${n} ❤️`,
+    runCoins: (n) => `+${n} ${ruPlural(n, "монета", "монеты", "монет")} за эту игру`,
+    doubled: (n) => `Удвоено! +${n} ${ruPlural(n, "монета", "монеты", "монет")}`,
+};
+
+const tr: CoinStrings = {
+    coins: "Altın",
+    hint: "İpucu",
+    skip: "Geç",
+    free: "Ücretsiz",
+    hints: {
+        fifty: "2 yanlış cevabı kaldır",
+        years: "Yıl aralığını daralt",
+        letter: "Bir harf göster",
+        digit: "Bir rakam göster",
+        order: "Sıradaki öğeyi yerleştir",
+        pair: "Bir eşleşme yap",
+        card: "Bu kartı yerleştir",
+        tap: "Doğru bir resmi göster",
+        word: "Bir kelime bul",
+        region: "Bir bölümü boya",
+    },
+    notEnough: (n) => `${n} altına ihtiyacın var. Doğru cevaplarla ya da günlük sandıkla kazanabilirsin.`,
+    noMoreHints: "Bu soru için başka ipucu yok",
+    level: (n) => `Seviye ${n}`,
+    xpTo: (n) => `Sonraki seviyeye ${n} XP`,
+    levelReached: (n, c) => `Seviye ${n}! +${c} altın 🎉`,
+    chest: "Günlük sandık",
+    chestOpen: "Sandığı aç",
+    chestGot: (n) => `+${n} altın`,
+    chestTomorrow: "Yarın seni yeni bir sandık bekliyor",
+    double: "Reklam izle: ×2",
+    freeCoins: (n) => `Reklam izle: +${n}`,
+    freeLeft: (n) => `Bugün ${n} hak kaldı`,
+    continueCoins: (n) => `${n} karşılığında ek can ❤️`,
+    runCoins: (n) => `Bu oyunda +${n} altın`,
+    doubled: (n) => `İkiye katlandı! +${n} altın`,
+};
+
+const STRINGS: Record<Lang, CoinStrings> = { ar, en, es, ja, zh, fr, de, pt, ko, it, ru, tr };
 export const coinStrings = (lang: Lang) => STRINGS[lang];
