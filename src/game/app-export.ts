@@ -18,6 +18,7 @@ import itJson from "../data/it.json";
 import ruJson from "../data/ru.json";
 import trJson from "../data/tr.json";
 import nlJson from "../data/nl.json";
+import plJson from "../data/pl.json";
 import type { Lang } from "../i18n";
 import { dayKey } from "./engine";
 import { FLAG_ART, NEAR, PAINTS } from "./flagpaint";
@@ -32,7 +33,7 @@ const bank = bankJson as BankRow[];
 const pics = picturesJson as Pic[];
 const { events, metrics } = numbersJson as Pick<Content, "events" | "metrics">;
 const { authors, books } = generatedJson as { authors: string[]; books: [string, number][] };
-const translations: Partial<Record<Lang, Translation>> = { en: enJson as Translation, es: esJson as Translation, ja: jaJson as Translation, zh: zhJson as Translation, fr: frJson as Translation, de: deJson as Translation, pt: ptJson as Translation, ko: koJson as Translation, it: itJson as Translation, ru: ruJson as Translation, tr: trJson as Translation, nl: nlJson as Translation };
+const translations: Partial<Record<Lang, Translation>> = { en: enJson as Translation, es: esJson as Translation, ja: jaJson as Translation, zh: zhJson as Translation, fr: frJson as Translation, de: deJson as Translation, pt: ptJson as Translation, ko: koJson as Translation, it: itJson as Translation, ru: ruJson as Translation, tr: trJson as Translation, nl: nlJson as Translation, pl: plJson as Translation };
 
 /** One language's raw data: the Arabic files, or the translation laid over them index by index. */
 function content(lang: Lang) {

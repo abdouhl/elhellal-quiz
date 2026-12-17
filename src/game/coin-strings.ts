@@ -451,5 +451,39 @@ const nl: CoinStrings = {
     doubled: (n) => `Verdubbeld! +${n} munten`,
 };
 
-const STRINGS: Record<Lang, CoinStrings> = { ar, en, es, ja, zh, fr, de, pt, ko, it, ru, tr, nl };
+const pl: CoinStrings = {
+    coins: "Monety",
+    hint: "Podpowiedź",
+    skip: "Po\u00admiń", // a soft hyphen: the button is narrow
+    free: "Za darmo",
+    hints: {
+        fifty: "Usuń 2 złe odpowiedzi",
+        years: "Zawęź lata",
+        letter: "Odkryj literę",
+        digit: "Odkryj cyfrę",
+        order: "Ustaw następny element",
+        pair: "Połącz jedną parę",
+        card: "Przydziel tę kartę",
+        tap: "Pokaż dobry obrazek",
+        word: "Znajdź jedno słowo",
+        region: "Pokoloruj jedną część",
+    },
+    notEnough: (n) => `Potrzebujesz ${n} monet. Zdobywaj je za dobre odpowiedzi albo w codziennej skrzyni.`,
+    noMoreHints: "Brak kolejnych podpowiedzi do tego pytania",
+    level: (n) => `Poziom ${n}`,
+    xpTo: (n) => `Jeszcze ${n} XP do następnego poziomu`,
+    levelReached: (n, c) => `Poziom ${n}! +${c} monet 🎉`,
+    chest: "Codzienna skrzynia",
+    chestOpen: "Otwórz skrzynię",
+    chestGot: (n) => `+${n} monet`,
+    chestTomorrow: "Jutro czeka na ciebie nowa skrzynia",
+    double: "Obejrzyj reklamę: ×2",
+    freeCoins: (n) => `Obejrzyj reklamę: +${n}`,
+    freeLeft: (n) => `Dziś jeszcze ${n}`,
+    continueCoins: (n) => `Dodatkowe życie za ${n} ❤️`,
+    runCoins: (n) => `+${n} monet w tej rundzie`,
+    doubled: (n) => `Podwojone! +${n} monet`,
+};
+
+const STRINGS: Record<Lang, CoinStrings> = { ar, en, es, ja, zh, fr, de, pt, ko, it, ru, tr, nl, pl };
 export const coinStrings = (lang: Lang) => STRINGS[lang];

@@ -68,6 +68,10 @@ const OG = {
         home: ["Eindeloze quiz", "Aardrijkskunde, wetenschap, geschiedenis, boeken, vlaggen, beroemde gezichten en bezienswaardigheden. Hoe ver kom jij?", "Algemene kennis"],
         daily: ["Dagquiz", "Elke dag 10 nieuwe vragen, voor iedereen dezelfde. Versla jij je vrienden?", "Elke dag"],
     },
+    pl: {
+        home: ["Niekończący się quiz", "Geografia, nauka, historia, książki, flagi, znane twarze i zabytki. Jak daleko zajdziesz?", "Wiedza ogólna"],
+        daily: ["Quiz dnia", "Codziennie 10 nowych pytań, takich samych dla wszystkich. Pokonasz znajomych?", "Codziennie"],
+    },
 } as const satisfies Record<Lang, unknown>;
 
 // The site's ROM font has no Arabic glyphs (browsers fall back to a system font), so images use IBM Plex Sans Arabic.

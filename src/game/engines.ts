@@ -13,6 +13,7 @@ import { engine as it } from "./it";
 import { engine as ru } from "./ru";
 import { engine as tr } from "./tr";
 import { engine as nl } from "./nl";
+import { engine as pl } from "./pl";
 import type { Engine } from "./engine";
 
-export const engines: Record<Lang, Engine> = { ar, en, es, ja, zh, fr, de, pt, ko, it, ru, tr, nl };
+export const engines: Record<Lang, Engine> = { ar, en, es, ja, zh, fr, de, pt, ko, it, ru, tr, nl, pl };

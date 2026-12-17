@@ -8,7 +8,7 @@ const ASSETS = `assets-${VERSION}`;
 const PICS = "pics-v1";
 /** Small bits of state pages hand over for background work (the last daily challenge played). */
 const META = "meta-v1";
-const LANGS = ["en", "es", "ja", "zh", "fr", "de", "pt", "ko", "it", "ru", "tr", "nl"];
+const LANGS = ["en", "es", "ja", "zh", "fr", "de", "pt", "ko", "it", "ru", "tr", "nl", "pl"];
 const PRECACHE = ["/", "/play/", "/manifest.webmanifest", ...LANGS.flatMap((l) => [`/${l}/`, `/${l}/play/`, `/${l}/manifest.webmanifest`]), "/favicon.svg", "/icon-192.png"];
 /** The offline fallback: the home page of the language the request is in. */
 const homeOf = (path) => {
