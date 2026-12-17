@@ -417,5 +417,39 @@ const tr: CoinStrings = {
     doubled: (n) => `İkiye katlandı! +${n} altın`,
 };
 
-const STRINGS: Record<Lang, CoinStrings> = { ar, en, es, ja, zh, fr, de, pt, ko, it, ru, tr };
+const nl: CoinStrings = {
+    coins: "Munten",
+    hint: "Hint",
+    skip: "Over\u00adslaan", // a soft hyphen: the button is narrow
+    free: "Gratis",
+    hints: {
+        fifty: "2 foute antwoorden weghalen",
+        years: "Jaren inperken",
+        letter: "Een letter onthullen",
+        digit: "Een cijfer onthullen",
+        order: "Het volgende item plaatsen",
+        pair: "Een paar verbinden",
+        card: "Deze kaart indelen",
+        tap: "Een goed plaatje tonen",
+        word: "Een woord vinden",
+        region: "Een deel inkleuren",
+    },
+    notEnough: (n) => `Je hebt ${n} munten nodig. Verdien ze met goede antwoorden of de dagelijkse schatkist.`,
+    noMoreHints: "Geen hints meer voor deze vraag",
+    level: (n) => `Level ${n}`,
+    xpTo: (n) => `Nog ${n} XP tot het volgende level`,
+    levelReached: (n, c) => `Level ${n}! +${c} munten 🎉`,
+    chest: "Dagelijkse schatkist",
+    chestOpen: "Schatkist openen",
+    chestGot: (n) => `+${n} munten`,
+    chestTomorrow: "Morgen wacht er een nieuwe schatkist op je",
+    double: "Bekijk een advertentie: ×2",
+    freeCoins: (n) => `Bekijk een advertentie: +${n}`,
+    freeLeft: (n) => `Vandaag nog ${n}`,
+    continueCoins: (n) => `Extra leven voor ${n} ❤️`,
+    runCoins: (n) => `+${n} munten in deze ronde`,
+    doubled: (n) => `Verdubbeld! +${n} munten`,
+};
+
+const STRINGS: Record<Lang, CoinStrings> = { ar, en, es, ja, zh, fr, de, pt, ko, it, ru, tr, nl };
 export const coinStrings = (lang: Lang) => STRINGS[lang];
