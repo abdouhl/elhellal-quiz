@@ -95,7 +95,16 @@ for (const [name, woff2] of Object.entries(fonts)) {
 const present = (files: string[]) => files.filter((f) => existsSync(f));
 const JA_FONTS = present(["W3", "W6"].map((w) => `/System/Library/Fonts/ヒラギノ角ゴシック ${w}.ttc`));
 const ZH_FONTS = present(["/System/Library/Fonts/Hiragino Sans GB.ttc"]);
-const fontsFor = (l: Lang) => ({ fontFiles: [...fontFiles, ...(l === "zh" ? [...ZH_FONTS, ...JA_FONTS] : [...JA_FONTS, ...ZH_FONTS])], loadSystemFonts: false, defaultFontFamily: FAMILY });
+// Plex has no Hangul or Cyrillic either: Apple SD Gothic Neo (Korean) and Helvetica Neue (Russian), same per-glyph fallback.
+const KO_FONTS = present(["/System/Library/Fonts/AppleSDGothicNeo.ttc"]);
+const CYR_FONTS = present(["/System/Library/Fonts/HelveticaNeue.ttc"]);
+const fontsFor = (l: Lang) => ({ fontFiles: [...fontFiles, ...CYR_FONTS, ...(l === "zh" ? [...ZH_FONTS, ...JA_FONTS] : l === "ko" ? [...KO_FONTS, ...JA_FONTS, ...ZH_FONTS] : [...JA_FONTS, ...ZH_FONTS, ...KO_FONTS])], loadSystemFonts: false, defaultFontFamily: familyFor(l) });
+// Fallback fonts are picked per glyph at their regular weight: make the font the main family so titles stay bold.
+function familyFor(l: Lang) {
+    if (l === "ko" && KO_FONTS.length) return "Apple SD Gothic Neo";
+    if (l === "ru" && CYR_FONTS.length) return "Helvetica Neue";
+    return FAMILY;
+}
 const fontOptions = () => fontsFor(lang);
 
 const W = 1200;
